@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoveAce – Find Your Perfect Match On & Off the Court</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <main class="app">
+    <!-- LANDING: Courtcrush-like premium dark -->
+    <section id="screen-welcome" class="screen active landing-page landing-court">
+      <div class="court-bg"></div>
+      <header class="court-header">
+        <a href="#" class="court-logo" data-goto="welcome">LoveAce</a>
+        <nav class="court-nav">
+          <a href="#">Discover</a>
+          <a href="#">Events</a>
+          <a href="#">Coaching</a>
+          <a href="#">Clubs</a>
+        </nav>
+        <button type="button" class="court-join-btn" id="btn-welcome-signup">Join free</button>
+      </header>
+
+      <div id="landing-continue-wrap" class="landing-continue-wrap" hidden>
+        <p class="landing-continue-text">You’re signed in</p>
+        <button type="button" class="btn btn-continue-app" id="btn-landing-continue">Continue to LoveAce</button>
+      </div>
+
+      <section class="court-hero">
+        <div class="court-hero-copy">
+          <h1>Meet <span>someone</span> who gets it.</h1>
+          <p>Tennis dating for players who match hit first, then send a first message. Match by skill. Book a court.</p>
+          <div class="court-hero-actions">
+            <button type="button" class="court-find-btn" id="btn-welcome-signup-hero">Find your match</button>
+            <button type="button" class="court-signin-link" id="btn-welcome-login">Sign in</button>
+          </div>
+          <form id="landing-email-form" class="court-email-form">
+            <input type="email" name="email" placeholder="Your email" required />
+            <button type="submit">Get invite</button>
+          </form>
+        </div>
+        <div class="court-hero-panel" aria-hidden="true">
+          <div class="court-profile-main">
+            <div class="percent">96%</div>
+            <h3>Katherine M., 29</h3>
+            <p>USTA 4.0 · Silver lake</p>
+            <div class="tags"><span>USTA 4.0</span><span>Night courts</span></div>
+            <div class="panel-actions"><button>Pass</button><button class="cta">Like — book a court</button></div>
+          </div>
+          <div class="court-mini-row">
+            <div class="mini-card"><strong>89%</strong><span>James R.</span></div>
+            <div class="mini-card"><strong>84%</strong><span>Alicia L.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="court-strip">
+        <div class="court-strip-top">
+          <span class="live">LIVE</span>
+          <span>MIA • 2 OPEN DATES TONIGHT</span>
+          <span>LAX • NEW MATCHES</span>
+          <span>CHI • 5 WINNER TIE BREAKS</span>
+          <span>SEA • NIGHT COURT APPS UP</span>
+        </div>
+        <div class="court-stats">
+          <article><h3>48K</h3><p>Players online this month</p></article>
+          <article><h3>127</h3><p>Clubs with weekly mixers</p></article>
+          <article><h3>3.2K</h3><p>Court dates booked</p></article>
+          <article><h3>4.9★</h3><p>Average app rating</p></article>
+        </div>
+      </section>
+
+      <section class="court-features">
+        <article><b>01</b><h4>Set your rating</h4><p>Pick your USTA level and match with players in your range.</p></article>
+        <article><b>02</b><h4>Get matched by skill</h4><p>We match by level, location, and energy — not just photos.</p></article>
+        <article><b>03</b><h4>Book a court date</h4><p>Schedule a court from the chat and keep the rally going.</p></article>
+      </section>
+
+      <section class="court-bottom">
+        <blockquote>
+          “We met at 15–love.<br />Now it’s match point.”
+          <small>Sarah & Marcos, NYC. Summer 2024.</small>
+        </blockquote>
+        <button type="button" class="court-find-btn" id="btn-welcome-signup-bottom">Start playing</button>
+      </section>
+
+      <!-- Auth modal over landing -->
+      <div id="modal-auth" class="auth-modal" hidden>
+        <div class="auth-modal-backdrop" id="auth-modal-backdrop"></div>
+        <div class="auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+          <button type="button" class="auth-modal-close" id="btn-auth-close" aria-label="Close">✕</button>
+          <div class="auth-modal-tabs">
+            <button type="button" class="auth-tab active" id="auth-tab-login">Sign in</button>
+            <button type="button" class="auth-tab" id="auth-tab-signup">Start playing</button>
+          </div>
+
+          <div id="auth-pane-login">
+            <h2 id="auth-modal-title">Welcome back</h2>
+            <form id="form-login-modal">
+              <input type="email" name="email" placeholder="Email" required />
+              <input type="password" name="password" placeholder="Password" required />
+              <button type="submit" class="court-find-btn btn-block">Sign In</button>
+            </form>
+            <p class="form-footer">
+              <button type="button" class="link-btn" id="btn-forgot-password-modal">Forgot password?</button>
+            </p>
+            <p id="login-modal-error" class="form-error" hidden></p>
+          </div>
+
+          <div id="auth-pane-signup" hidden>
+            <h2>Create your profile</h2>
+            <form id="form-signup-modal">
+              <input type="text" name="name" placeholder="Name" required />
+              <input type="email" name="email" placeholder="Email" required />
+              <input type="password" name="password" placeholder="Password" required minlength="8" />
+              <div class="court-auth-row">
+                <input type="number" name="age" placeholder="Age" min="18" max="120" />
+                <select name="gender">
+                  <option value="">Gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <input type="text" name="location" placeholder="Location (e.g. NYC)" />
+              <input type="text" name="usta_level" placeholder="Level (e.g. 4.0 Player)" />
+              <button type="submit" class="court-find-btn btn-block">Start playing</button>
+            </form>
+            <p id="signup-modal-error" class="form-error" hidden></p>
+            <div id="auth-verify-dev-wrap" hidden>
+              <p class="form-dev-hint">Development: verify email now.</p>
+              <button type="button" class="btn btn-outline btn-block" id="btn-verify-email-dev">Verify email</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOG IN -->
+    <section id="screen-login" class="screen court-auth-screen">
+      <header class="screen-header header-blue">
+        <button type="button" class="header-back" data-goto="welcome" aria-label="Back">←</button>
+        <span class="logo-small"><span class="logo-love">Love</span><span class="logo-ace">Ace</span></span>
+      </header>
+      <div class="form-card">
+        <h2>Log In</h2>
+        <form id="form-login">
+          <input type="email" name="email" placeholder="Email" required />
+          <input type="password" name="password" placeholder="Password" required />
+          <button type="submit" class="btn btn-primary btn-block">Log In</button>
+          <p class="form-footer">
+            <button type="button" class="link-btn" id="btn-forgot-password">Forgot password?</button>
+          </p>
+        </form>
+        <p id="login-error" class="form-error" hidden></p>
+      </div>
+    </section>
+
+    <!-- FORGOT PASSWORD (request reset link) -->
+    <section id="screen-forgot" class="screen court-auth-screen">
+      <header class="screen-header header-blue">
+        <button type="button" class="header-back" data-goto="login" aria-label="Back">←</button>
+        <span class="logo-small"><span class="logo-love">Love</span><span class="logo-ace">Ace</span></span>
+      </header>
+      <div class="form-card">
+        <h2>Restore password</h2>
+        <p class="form-hint">Enter your email and we’ll send you a link to set a new password.</p>
+        <form id="form-forgot">
+          <input type="email" name="email" placeholder="Email" required />
+          <button type="submit" class="btn btn-primary btn-block">Send reset link</button>
+        </form>
+        <p id="forgot-error" class="form-error" role="alert" hidden></p>
+        <div id="forgot-success" class="forgot-success" hidden>
+          <p class="form-success">Check your email for a reset link.</p>
+          <p class="form-dev-hint">Development: use the button below to set a new password.</p>
+          <button type="button" class="btn btn-outline btn-block" id="btn-go-to-reset">Set new password</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESET PASSWORD (set new password with token) -->
+    <section id="screen-reset" class="screen court-auth-screen">
+      <header class="screen-header header-blue">
+        <button type="button" class="header-back" data-goto="login" aria-label="Back">←</button>
+        <span class="logo-small"><span class="logo-love">Love</span><span class="logo-ace">Ace</span></span>
+      </header>
+      <div class="form-card">
+        <h2>Set new password</h2>
+        <form id="form-reset">
+          <input type="hidden" name="token" id="reset-token" />
+          <input type="password" name="password" placeholder="New password" required minlength="8" />
+          <input type="password" name="password_confirm" placeholder="Confirm new password" required minlength="8" />
+          <p class="form-hint form-hint-small">At least 8 characters</p>
+          <button type="submit" class="btn btn-primary btn-block">Reset password</button>
+        </form>
+        <p id="reset-error" class="form-error" role="alert" hidden></p>
+        <p id="reset-success" class="form-success" hidden>Password updated. You can now log in.</p>
+        <p class="form-footer" id="reset-request-link" hidden>
+          <button type="button" class="link-btn" id="btn-reset-request-new">Request a new reset link</button>
+        </p>
+      </div>
+    </section>
+
+    <!-- SIGN UP -->
+    <section id="screen-signup" class="screen court-auth-screen">
+      <div class="court-bg"></div>
+      <header class="court-header court-auth-header">
+        <a href="#" class="court-logo" data-goto="welcome">LoveAce</a>
+        <button type="button" class="court-signin-link header-back" data-goto="welcome" aria-label="Back">← Back</button>
+      </header>
+      <div class="court-auth-wrap">
+        <div class="court-auth-card">
+          <h2>Create your profile</h2>
+          <p>Join free and start matching by tennis level.</p>
+          <form id="form-signup">
+            <input type="text" name="name" placeholder="Name" required />
+            <input type="email" name="email" placeholder="Email" required />
+            <input type="password" name="password" placeholder="Password" required minlength="8" />
+            <p class="form-hint form-hint-small">At least 8 characters</p>
+            <div class="court-auth-row">
+              <input type="number" name="age" placeholder="Age" min="18" max="120" />
+              <select name="gender">
+                <option value="">Gender</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <input type="text" name="location" placeholder="Location (e.g. NYC)" />
+            <input type="text" name="usta_level" placeholder="Level (e.g. 4.0 Player)" />
+            <button type="submit" class="court-find-btn btn-block">Start playing</button>
+          </form>
+          <p id="signup-error" class="form-error" role="alert" aria-live="polite" hidden></p>
+          <div id="signup-verify-dev-wrap" hidden>
+            <p class="form-dev-hint">Development: verify email now.</p>
+            <button type="button" class="btn btn-outline btn-block" id="btn-verify-email-dev-screen">Verify email</button>
+          </div>
+          <p class="court-auth-note">Already have an account? <button type="button" class="court-signin-link" id="btn-welcome-login-signup">Sign in</button></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- APP SHELL (logged in): topbar + sidebar + main -->
+    <div id="app-shell" class="app-shell" hidden>
+      <header class="app-topbar">
+        <a href="#" class="app-topbar-logo"><span class="logo-ball">🎾</span><span>LoveAce</span></a>
+        <nav class="app-topbar-nav">
+          <button type="button" class="app-topbar-link active" data-screen="discovery">Discover</button>
+          <button type="button" class="app-topbar-link" data-screen="store">Store</button>
+          <button type="button" class="app-topbar-link" data-screen="matches">Matches</button>
+          <button type="button" class="app-topbar-link" id="nav-messages-top" data-screen="matches" data-tab="messages">Messages</button>
+        </nav>
+        <div class="app-topbar-actions">
+          <button type="button" class="app-icon-btn" id="btn-open-search" aria-label="Search">🔍</button>
+          <button type="button" class="app-icon-btn" aria-label="Likes">♥</button>
+          <button type="button" class="app-icon-btn" data-screen="checkout" aria-label="Premium">🛒</button>
+          <button type="button" class="app-icon-btn app-icon-badge" id="btn-open-notifications" data-screen="notifications" aria-label="Notifications">🔔<span class="badge" id="notifications-badge">0</span></button>
+          <button type="button" class="app-avatar-btn header-menu" aria-label="Profile"><span class="app-avatar">👤</span><span id="topbar-user-name">You</span></button>
+        </div>
+      </header>
+
+      <div class="app-body">
+        <aside class="app-sidebar">
+          <div class="sidebar-logo">🎾</div>
+          <nav class="sidebar-nav">
+            <button type="button" class="sidebar-link active" data-screen="discovery"><span>🎾</span> Discover</button>
+            <button type="button" class="sidebar-link" data-screen="store"><span>🛍️</span> Store</button>
+            <button type="button" class="sidebar-link" data-screen="matches"><span>♥</span> Matches</button>
+            <button type="button" class="sidebar-link" data-screen="matches" data-tab="messages"><span>💬</span> Messages</button>
+            <button type="button" class="sidebar-link" data-screen="notifications"><span>🔔</span> Notifications</button>
+            <button type="button" class="sidebar-link" data-screen="favorites"><span>★</span> Favorites</button>
+          </nav>
+          <div class="sidebar-boost">
+            <button type="button" class="btn btn-boost" id="btn-sidebar-boost" aria-label="Get profile boost" data-boost-plan="profile_boost">⚡ Boost</button>
+            <p>Be seen first in Discover for 24 hours. One-tap purchase.</p>
+          </div>
+          <div class="sidebar-suggested" id="sidebar-suggested"></div>
+        </aside>
+
+        <main class="app-main">
+      <!-- DISCOVERY / BROWSE (grid) -->
+      <section id="screen-discovery" class="screen active">
+        <div class="discovery-intro">
+          <div class="browse-header">
+            <h1 class="browse-title">Find your perfect match</h1>
+          </div>
+          <div class="browse-filters">
+            <select id="filter-age" class="browse-filter"><option>All ages</option><option>18-22</option><option>23-27</option><option>28-32</option><option>33-37</option><option>38-42</option><option>43-49</option><option>50+</option></select>
+            <select id="filter-location" class="browse-filter">
+              <option>All locations</option>
+              <option>Alabama</option><option>Alaska</option><option>Arizona</option><option>Arkansas</option><option>California</option>
+              <option>Colorado</option><option>Connecticut</option><option>Delaware</option><option>Florida</option><option>Georgia</option>
+              <option>Hawaii</option><option>Idaho</option><option>Illinois</option><option>Indiana</option><option>Iowa</option>
+              <option>Kansas</option><option>Kentucky</option><option>Louisiana</option><option>Maine</option><option>Maryland</option>
+              <option>Massachusetts</option><option>Michigan</option><option>Minnesota</option><option>Mississippi</option><option>Missouri</option>
+              <option>Montana</option><option>Nebraska</option><option>Nevada</option><option>New Hampshire</option><option>New Jersey</option>
+              <option>New Mexico</option><option>New York</option><option>North Carolina</option><option>North Dakota</option><option>Ohio</option>
+              <option>Oklahoma</option><option>Oregon</option><option>Pennsylvania</option><option>Rhode Island</option><option>South Carolina</option>
+              <option>South Dakota</option><option>Tennessee</option><option>Texas</option><option>Utah</option><option>Vermont</option>
+              <option>Virginia</option><option>Washington</option><option>West Virginia</option><option>Wisconsin</option><option>Wyoming</option>
+              <option value="Long Island - Nassau County">LI: Nassau</option>
+              <option value="Long Island - Suffolk County">LI: Suffolk</option>
+              <option value="Long Island - Hempstead">LI: Hempstead</option>
+              <option value="Long Island - Huntington">LI: Huntington</option>
+              <option value="Long Island - Islip">LI: Islip</option>
+              <option value="Long Island - Babylon">LI: Babylon</option>
+              <option value="Long Island - Brookhaven">LI: Brookhaven</option>
+              <option value="Long Island - Oyster Bay">LI: Oyster Bay</option>
+              <option value="Long Island - Smithtown">LI: Smithtown</option>
+              <option value="Long Island - North Hempstead">LI: N. Hempstead</option>
+            </select>
+            <select id="filter-usta" class="browse-filter">
+              <option>USTA: All</option>
+              <option>USTA: 2.5</option>
+              <option>USTA: 3.0</option>
+              <option>USTA: 3.5</option>
+              <option>USTA: 4.0</option>
+              <option>USTA: 4.5</option>
+            </select>
+            <select id="filter-availability" class="browse-filter browse-filter-active">
+              <option>Availability: All</option>
+              <option>Availability: Available now</option>
+              <option>Availability: Today</option>
+              <option>Availability: This week</option>
+            </select>
+          </div>
+          <div class="browse-section">
+            <h2 class="browse-section-title">Sporty Singles Playing Nearby
+              <button type="button" class="info-icon-btn" id="btn-discovery-info" aria-label="About this section">ⓘ</button>
+            </h2>
+            <button type="button" class="btn btn-outline filters-burger" id="btn-filters-burger" aria-label="Apply filters"
+              data-closed-label="Filters" data-open-label="Apply Filters">
+              <span class="filters-burger-icon" aria-hidden="true">
+                <span class="filters-burger-line"></span>
+                <span class="filters-burger-line"></span>
+                <span class="filters-burger-line"></span>
+              </span>
+              <span class="filters-burger-text">Filters</span>
+            </button>
+          </div>
+        </div>
+        <div id="modal-discovery-info" class="auth-modal" hidden>
+          <div class="auth-modal-backdrop" id="discovery-info-backdrop"></div>
+          <div class="auth-modal-card discovery-info-card" role="dialog" aria-modal="true" aria-labelledby="discovery-info-title">
+            <button type="button" class="auth-modal-close" id="btn-discovery-info-close" aria-label="Close">✕</button>
+            <h3 id="discovery-info-title">How this section works</h3>
+            <p>These are nearby profiles selected by your current filters and activity.</p>
+            <ul>
+              <li>Tap <strong>♥</strong> to like and try to match.</li>
+              <li>Tap <strong>✕</strong> to skip this profile.</li>
+              <li>Use the <strong>Filters</strong> button to refine age, location, and level.</li>
+            </ul>
+            <button type="button" class="btn btn-primary btn-block" id="btn-discovery-info-ok">Got it</button>
+          </div>
+        </div>
+        <div id="discovery-grid" class="discovery-grid"></div>
+        <p id="discovery-empty" class="discovery-empty" hidden>No more players right now. Try adjusting your filters.</p>
+        <!-- Swipe fallback (hidden by default, used if needed) -->
+        <div id="discovery-swipe" class="discovery-swipe">
+          <div id="discovery-card" class="discovery-card">
+            <div id="discovery-photo" class="discovery-photo"></div>
+            <div class="discovery-content">
+              <div id="discovery-name" class="discovery-phrase"></div>
+              <div id="discovery-meta" class="discovery-meta"></div>
+            </div>
+          </div>
+          <div class="discovery-actions">
+            <button type="button" class="action-btn action-pass" id="btn-pass" aria-label="Pass">✕</button>
+            <button type="button" class="action-btn action-like" id="btn-like" aria-label="Like">♥</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STORE: merch + pre-loved marketplace -->
+      <section id="screen-store" class="screen">
+        <header class="store-screen-header">
+          <button type="button" class="store-back header-back" data-goto="discovery" aria-label="Back">←</button>
+          <div class="store-screen-titles">
+            <h1 class="store-screen-title">LoveAce Store</h1>
+            <p class="store-screen-sub">Official merch · player marketplace</p>
+          </div>
+          <button type="button" class="store-add-merch-quick" id="btn-store-add-merch-quick" aria-label="Add merch item">+ Add merch</button>
+          <button type="button" class="store-cart-fab" id="btn-store-open-cart" aria-label="Open cart">
+            <span class="store-cart-icon">🛒</span>
+            <span class="store-cart-count" id="store-cart-count">0</span>
+          </button>
+        </header>
+
+        <div class="store-tabs" role="tablist">
+          <button type="button" class="store-tab active" data-store-tab="merch" role="tab" aria-selected="true">Official merch</button>
+          <button type="button" class="store-tab" data-store-tab="market" role="tab" aria-selected="false">Pre-loved</button>
+          <button type="button" class="store-tab" data-store-tab="sell" role="tab" aria-selected="false">Sell yours</button>
+        </div>
+
+        <div class="store-panels">
+          <div id="store-panel-merch" class="store-panel active" role="tabpanel">
+            <p class="store-panel-lead">Gear designed for LoveAce. Ships go through our demo checkout (no real payment).</p>
+            <div class="store-merch-manual">
+              <h3 class="store-form-heading">Add merch manually</h3>
+              <form id="form-store-merch" class="store-sell-form">
+                <label class="store-field"><span>Title</span><input type="text" name="title" required maxlength="140" placeholder="e.g. LoveAce Hoodie" /></label>
+                <label class="store-field"><span>Price (USD)</span><input type="number" name="price_dollars" required min="1" step="0.01" placeholder="0.00" /></label>
+                <label class="store-field"><span>Description</span><textarea name="description" rows="3" maxlength="2400" placeholder="Material, fit, details…"></textarea></label>
+                <label class="store-field"><span>Photo URL (optional)</span><input type="url" name="image_url" maxlength="2048" placeholder="https://…" /></label>
+                <button type="submit" class="btn btn-outline btn-block">Add to merch catalog</button>
+                <p id="form-store-merch-msg" class="form-error" role="status" hidden></p>
+              </form>
+            </div>
+            <div id="store-merch-grid" class="store-grid"></div>
+          </div>
+          <div id="store-panel-market" class="store-panel" role="tabpanel" hidden>
+            <p class="store-panel-lead">Used racquets, shoes, and more from verified members.</p>
+            <div id="store-market-grid" class="store-grid store-grid-market"></div>
+          </div>
+          <div id="store-panel-sell" class="store-panel" role="tabpanel" hidden>
+            <div id="store-sell-gate" class="store-sell-gate" hidden>
+              <p class="store-gate-text">Only <strong>Premium</strong> members can list pre-loved items. Boost alone doesn’t unlock selling.</p>
+              <button type="button" class="btn btn-primary btn-block" id="btn-store-goto-premium">Get Premium</button>
+            </div>
+            <div id="store-sell-form-wrap" hidden>
+              <h3 class="store-form-heading">List an item</h3>
+              <form id="form-store-listing" class="store-sell-form">
+                <label class="store-field"><span>Title</span><input type="text" name="title" required maxlength="140" placeholder="e.g. Babolat Pure Aero 2021" /></label>
+                <label class="store-field"><span>Price (USD)</span><input type="number" name="price_dollars" required min="1" step="0.01" placeholder="0.00" /></label>
+                <label class="store-field"><span>Condition</span>
+                  <select name="condition" required>
+                    <option value="Like new">Like new</option>
+                    <option value="Lightly used">Lightly used</option>
+                    <option value="Good">Good</option>
+                    <option value="Fair">Fair</option>
+                  </select>
+                </label>
+                <label class="store-field"><span>Description</span><textarea name="description" rows="4" maxlength="2400" placeholder="Details, grip size, string setup…"></textarea></label>
+                <label class="store-field"><span>Photo URL (optional)</span><input type="url" name="image_url" maxlength="2048" placeholder="https://…" /></label>
+                <button type="submit" class="btn btn-primary btn-block">Publish listing</button>
+                <p id="form-store-listing-msg" class="form-error" role="status" hidden></p>
+              </form>
+              <h3 class="store-form-heading">Your listings</h3>
+              <div id="store-my-listings" class="store-my-listings"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="modal-store-cart" class="store-cart-modal" hidden>
+          <div class="store-cart-backdrop" id="store-cart-backdrop"></div>
+          <div class="store-cart-sheet" role="dialog" aria-modal="true" aria-labelledby="store-cart-title">
+            <div class="store-cart-head">
+              <h2 id="store-cart-title">Cart</h2>
+              <button type="button" class="auth-modal-close" id="btn-store-cart-close" aria-label="Close">✕</button>
+            </div>
+            <div id="store-cart-lines" class="store-cart-lines"></div>
+            <div class="store-cart-footer">
+              <p class="store-cart-total">Total: <strong id="store-cart-total">$0.00</strong></p>
+              <button type="button" class="btn btn-primary btn-block" id="btn-store-checkout">Complete order</button>
+              <p id="store-checkout-msg" class="form-error" role="alert" hidden></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FIND PLAYERS (filters) -->
+      <section id="screen-find" class="screen">
+        <header class="screen-header header-green">
+          <button type="button" class="header-menu" aria-label="Menu">☰</button>
+          <h2>Find Players Nearby</h2>
+          <span class="header-icon">🎾</span>
+        </header>
+        <div class="find-card">
+          <label class="find-row">
+            <span><span id="find-level-value">3.5</span> Level</span>
+            <input type="range" id="find-level" min="1" max="7" step="0.5" value="3.5" />
+          </label>
+          <button type="button" class="btn btn-primary btn-block" id="btn-apply-filters-find">Apply & Discover</button>
+        </div>
+      </section>
+
+      <!-- MATCHES -->
+      <section id="screen-matches" class="screen">
+        <header class="screen-header header-blue">
+          <h2><span id="matches-title">Matches</span> <span id="matches-count" class="matches-count">0</span></h2>
+        </header>
+        <div class="tabs">
+          <button type="button" class="tab active" data-tab="matches">Matches</button>
+          <button type="button" class="tab" data-tab="messages">Messages</button>
+        </div>
+        <div id="matches-list" class="matches-list"></div>
+        <div id="messages-list-container" class="messages-list-wrap" hidden>
+          <div id="messages-list" class="messages-list"></div>
+        </div>
+      </section>
+
+      <!-- FAVORITES -->
+      <section id="screen-favorites" class="screen">
+        <header class="screen-header header-blue">
+          <h2>Favorites <span id="favorites-count" class="matches-count">0</span></h2>
+        </header>
+        <div id="favorites-list" class="matches-list"></div>
+      </section>
+
+      <!-- NOTIFICATIONS -->
+      <section id="screen-notifications" class="screen">
+        <header class="screen-header header-blue">
+          <h2><span id="notifications-title">Notifications</span> <span id="notifications-count" class="matches-count">0</span></h2>
+          <button type="button" class="btn-link notification-clear-all" id="btn-notifications-clear-all">Clear all</button>
+        </header>
+        <div id="notifications-list" class="messages-list"></div>
+      </section>
+
+      <!-- CHECKOUT -->
+      <section id="screen-checkout" class="screen">
+        <header class="screen-header header-blue checkout-screen-header">
+          <button type="button" class="header-back" data-goto="discovery" aria-label="Back">←</button>
+          <span class="logo-small"><span class="logo-love">Love</span><span class="logo-ace">Ace</span></span>
+        </header>
+        <div class="checkout-layout">
+          <div class="checkout-card">
+            <h2>Choose your plan</h2>
+            <p class="checkout-hint">Premium unlocks more visibility; Boost pushes you to the top for 24 hours.</p>
+            <p id="checkout-mode-note" class="checkout-mode-note" hidden></p>
+            <div id="checkout-plans" class="checkout-plans"></div>
+            <div id="checkout-form-wrap" class="checkout-form-wrap" hidden>
+              <p class="checkout-selected" id="checkout-selected-label" hidden></p>
+              <p class="checkout-pay-hint" id="checkout-pay-hint">Pay securely with Stripe.</p>
+              <button type="button" class="btn btn-primary btn-block" id="checkout-stripe-btn">Pay with Stripe</button>
+              <div id="checkout-mock-wrap" hidden>
+                <h3 class="checkout-mock-title">Test checkout</h3>
+                <p class="checkout-mock-desc">No real charge. Fill the form or leave defaults — this completes your purchase in the demo.</p>
+                <form id="form-checkout">
+                  <input type="text" name="card_name" placeholder="Name on card" autocomplete="name" />
+                  <input type="text" name="card_number" placeholder="Card number" maxlength="19" inputmode="numeric" autocomplete="off" />
+                  <div class="checkout-row">
+                    <input type="text" name="card_exp" placeholder="MM/YY" maxlength="5" autocomplete="off" />
+                    <input type="text" name="card_cvc" placeholder="CVC" maxlength="4" inputmode="numeric" autocomplete="off" />
+                  </div>
+                  <button type="submit" class="btn btn-outline btn-block" id="checkout-submit">Complete purchase</button>
+                </form>
+              </div>
+              <p id="checkout-error" class="form-error" role="alert" hidden></p>
+            </div>
+            <div id="checkout-success" class="checkout-success" hidden>
+              <p class="form-success" id="checkout-success-title">You’re all set!</p>
+              <p class="checkout-success-detail" id="checkout-success-detail"></p>
+              <button type="button" class="btn btn-primary btn-block" id="checkout-done">Back to Discover</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROFILE / SETTINGS -->
+      <section id="screen-profile" class="screen">
+        <header class="screen-header header-blue">
+          <button type="button" class="header-back" data-goto="discovery" aria-label="Back">←</button>
+          <h2>Profile &amp; Settings</h2>
+        </header>
+        <div class="form-card profile-card">
+          <h3>Edit profile</h3>
+          <form id="form-profile">
+            <div class="profile-photo-editor">
+              <div id="profile-photo-preview" class="profile-photo-preview" aria-label="Profile photo preview"></div>
+              <div class="profile-photo-controls">
+                <label class="btn btn-outline btn-block profile-upload-btn" for="profile-photo-file">Upload photo</label>
+                <input type="file" id="profile-photo-file" accept="image/*" hidden />
+                <input type="hidden" name="photo_url" id="profile-photo-url" />
+                <button type="button" class="btn btn-outline btn-block" id="btn-remove-profile-photo">Remove photo</button>
+              </div>
+            </div>
+            <input type="text" name="display_name" placeholder="Display name" maxlength="50" />
+            <input type="number" name="age" placeholder="Age" min="18" max="120" />
+            <select name="gender">
+              <option value="">Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+            <input type="text" name="location" placeholder="Location" maxlength="100" />
+            <input type="text" name="usta_level" placeholder="Level (e.g. 4.0 USTA)" maxlength="50" />
+            <textarea name="bio" placeholder="Bio (max 500 characters)" maxlength="500" rows="3"></textarea>
+            <select name="looking_for">
+              <option value="both">Hitting partner &amp; dating</option>
+              <option value="dating">Dating</option>
+              <option value="tennis">Tennis only</option>
+            </select>
+            <button type="submit" class="btn btn-primary btn-block">Save profile</button>
+          </form>
+          <p id="profile-save-error" class="form-error" hidden></p>
+          <p id="profile-save-ok" class="form-success" hidden>Profile saved.</p>
+
+          <h3 class="profile-section-title">Change password</h3>
+          <form id="form-change-password">
+            <input type="password" name="current_password" placeholder="Current password" />
+            <input type="password" name="new_password" placeholder="New password" minlength="8" />
+            <input type="password" name="new_password_confirm" placeholder="Confirm new password" minlength="8" />
+            <button type="submit" class="btn btn-outline btn-block">Change password</button>
+          </form>
+          <p id="change-password-error" class="form-error" hidden></p>
+          <p id="change-password-ok" class="form-success" hidden>Password updated.</p>
+
+          <div class="profile-danger">
+            <button type="button" class="btn btn-outline btn-block" id="btn-logout-profile">Log out</button>
+            <button type="button" class="btn btn-outline btn-block" id="btn-delete-account">Delete account</button>
+          </div>
+        </div>
+
+        <div id="profile-crop-modal" class="auth-modal" hidden>
+          <div class="auth-modal-backdrop" id="profile-crop-backdrop"></div>
+          <div class="auth-modal-card profile-crop-card" role="dialog" aria-modal="true" aria-labelledby="profile-crop-title">
+            <button type="button" class="auth-modal-close" id="btn-profile-crop-close" aria-label="Close">✕</button>
+            <h3 id="profile-crop-title">Crop photo</h3>
+            <canvas id="profile-crop-canvas" width="320" height="320"></canvas>
+            <label class="profile-crop-zoom-label" for="profile-crop-zoom">Zoom</label>
+            <input type="range" id="profile-crop-zoom" min="1" max="3" step="0.01" value="1" />
+            <div class="profile-crop-actions">
+              <button type="button" class="btn btn-outline" id="btn-profile-crop-cancel">Cancel</button>
+              <button type="button" class="btn btn-primary" id="btn-profile-crop-apply">Apply crop</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHAT (single conversation) -->
+      <section id="screen-chat" class="screen">
+        <header class="screen-header header-blue chat-header">
+          <button type="button" class="header-back" id="chat-back" aria-label="Back">←</button>
+          <div class="chat-partner-info">
+            <div id="chat-partner-avatar" class="chat-partner-avatar" aria-hidden="true"></div>
+            <span id="chat-partner-name">Chat</span>
+            <button type="button" class="chat-unmatch" id="chat-unmatch" aria-label="Unmatch">Unmatch</button>
+          </div>
+        </header>
+        <div id="chat-messages" class="chat-messages"></div>
+        <div class="chat-input-wrap">
+          <button type="button" class="chat-attach" aria-label="Attach">📎</button>
+          <input type="text" id="chat-input" class="chat-input" placeholder="Type a message..." />
+          <button type="button" class="chat-send btn btn-primary" id="chat-send">Send</button>
+        </div>
+      </section>
+
+      <!-- Match highlight modal -->
+      <div id="modal-match" class="modal" hidden>
+        <div class="modal-card match-highlight-card">
+          <h2>Match Highlight!</h2>
+          <div class="match-highlight-photo" id="match-highlight-photo"></div>
+          <p class="match-highlight-names" id="match-highlight-names">It's a Perfect Match!</p>
+          <p class="match-highlight-text">It's a Perfect Match!</p>
+          <button type="button" class="btn btn-primary btn-block" id="btn-start-chat">Start Chatting</button>
+        </div>
+      </div>
+
+      <div id="modal-search" class="auth-modal" hidden>
+        <div class="auth-modal-backdrop" id="search-backdrop"></div>
+        <div class="auth-modal-card search-modal-card" role="dialog" aria-modal="true" aria-labelledby="search-title">
+          <button type="button" class="auth-modal-close" id="btn-search-close" aria-label="Close">✕</button>
+          <h3 id="search-title">Search players</h3>
+          <input type="text" id="search-input" placeholder="Type name, location, or level..." autocomplete="off" />
+          <div id="search-results" class="messages-list search-results"></div>
+        </div>
+      </div>
+
+      <!-- Upcoming date card (can show on home or in a section) -->
+      <div id="upcoming-date-card" class="upcoming-date-card" hidden>
+        <h3>Upcoming Date!</h3>
+        <p class="upcoming-title">Tennis & Coffee</p>
+        <p class="upcoming-detail">Saturday 11 AM at Central Park Courts</p>
+        <div class="upcoming-image"></div>
+        <div class="upcoming-actions">
+          <button type="button" class="btn btn-primary">Confirm</button>
+          <button type="button" class="btn btn-outline">Reschedule →</button>
+        </div>
+      </div>
+
+      <!-- Bottom nav (logged in) -->
+      <nav class="bottom-nav">
+        <button type="button" class="bottom-nav-link" data-screen="discovery">
+          <span class="bottom-icon">🎾</span>
+          <span>Discover</span>
+        </button>
+        <button type="button" class="bottom-nav-link" data-screen="store">
+          <span class="bottom-icon">🛍️</span>
+          <span>Store</span>
+        </button>
+        <button type="button" class="bottom-nav-link" data-screen="matches">
+          <span class="bottom-icon">♥</span>
+          <span>Matches</span>
+        </button>
+        <button type="button" class="bottom-nav-link" id="nav-messages" data-screen="matches" data-tab="messages">
+          <span class="bottom-icon">💬</span>
+          <span>Messages</span>
+        </button>
+        <button type="button" class="bottom-nav-link" data-screen="checkout">
+          <span class="bottom-icon">⭐</span>
+          <span>Premium</span>
+        </button>
+        <button type="button" class="bottom-nav-link" data-screen="profile">
+          <span class="bottom-icon">⚙️</span>
+          <span>Profile</span>
+        </button>
+        <button type="button" class="bottom-nav-link" id="btn-logout">
+          <span class="bottom-icon">👤</span>
+          <span>Log out</span>
+        </button>
+      </nav>
+        </main>
+      </div>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
