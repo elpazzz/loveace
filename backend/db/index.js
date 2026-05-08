@@ -16,6 +16,7 @@ export function initDb() {
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       name TEXT NOT NULL,
+      is_admin INTEGER NOT NULL DEFAULT 0,
       email_verified INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
@@ -66,6 +67,8 @@ export function initDb() {
       sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       receiver_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       body TEXT NOT NULL,
+      image_url TEXT,
+      voice_url TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
 
@@ -98,6 +101,7 @@ export function initDb() {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       plan TEXT NOT NULL,
       amount_cents INTEGER NOT NULL DEFAULT 0,
+      stripe_session_id TEXT UNIQUE,
       status TEXT NOT NULL DEFAULT 'completed',
       created_at TEXT DEFAULT (datetime('now'))
     );
@@ -177,10 +181,64 @@ export function initDb() {
   if (!hasEmailVerified) {
     db.exec("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0");
   }
+  const hasIsAdmin = cols.some((c) => c.name === 'is_admin');
+  if (!hasIsAdmin) {
+    db.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0");
+  }
 
   const profileCols = db.prepare("PRAGMA table_info(profiles)").all();
   const hasBoostUntil = profileCols.some((c) => c.name === 'boost_until');
   if (!hasBoostUntil) {
     db.exec("ALTER TABLE profiles ADD COLUMN boost_until TEXT");
+  }
+
+  const messageCols = db.prepare("PRAGMA table_info(messages)").all();
+  const hasImageUrl = messageCols.some((c) => c.name === 'image_url');
+  if (!hasImageUrl) {
+    db.exec("ALTER TABLE messages ADD COLUMN image_url TEXT");
+  }
+  const hasVoiceUrl = messageCols.some((c) => c.name === 'voice_url');
+  if (!hasVoiceUrl) {
+    db.exec("ALTER TABLE messages ADD COLUMN voice_url TEXT");
+  }
+
+  const subscriptionCols = db.prepare("PRAGMA table_info(subscriptions)").all();
+  const hasStripeSessionId = subscriptionCols.some((c) => c.name === 'stripe_session_id');
+  if (!hasStripeSessionId) {
+    db.exec("ALTER TABLE subscriptions ADD COLUMN stripe_session_id TEXT");
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_stripe_session ON subscriptions(stripe_session_id)");
+  }
+
+  const merchCountRow = db.prepare('SELECT COUNT(*) AS c FROM merch_products').get();
+  const merchCount = Number(merchCountRow && merchCountRow.c) || 0;
+  if (merchCount === 0) {
+    const insertMerch = db.prepare(
+      `INSERT INTO merch_products (slug, title, description, price_cents, image_url, sort_order, active)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`
+    );
+    insertMerch.run(
+      'loveace-performance-cap',
+      'LoveAce Performance Cap',
+      'Breathable match-day cap with moisture-wicking sweatband.',
+      2900,
+      '',
+      1
+    );
+    insertMerch.run(
+      'loveace-court-towel',
+      'LoveAce Court Towel',
+      'Soft microfiber court towel for training and match sessions.',
+      1900,
+      '',
+      2
+    );
+    insertMerch.run(
+      'loveace-hoodie',
+      'LoveAce Club Hoodie',
+      'Premium cotton-blend hoodie with minimalist LoveAce chest logo.',
+      5400,
+      '',
+      3
+    );
   }
 }

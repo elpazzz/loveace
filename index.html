@@ -7,7 +7,8 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
+  <link href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800&display=swap" rel="stylesheet" />
 </head>
 <body>
   <main class="app">
@@ -102,7 +103,16 @@
             <h2 id="auth-modal-title">Welcome back</h2>
             <form id="form-login-modal">
               <input type="email" name="email" placeholder="Email" required />
-              <input type="password" name="password" placeholder="Password" required />
+              <div class="password-visibility-wrap">
+                <input type="password" name="password" data-password-input placeholder="Password" required />
+                <button type="button" class="password-toggle-btn" data-password-toggle aria-label="Show password" aria-pressed="false">
+                  <svg class="password-eye-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M2.2 12c1.55-3.17 4.98-6 9.8-6s8.25 2.83 9.8 6c-1.55 3.17-4.98 6-9.8 6s-8.25-2.83-9.8-6Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/>
+                    <line class="password-eye-slash" x1="5" y1="19" x2="19" y2="5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                </button>
+              </div>
               <button type="submit" class="court-find-btn btn-block">Sign In</button>
             </form>
             <p class="form-footer">
@@ -150,7 +160,16 @@
         <h2>Log In</h2>
         <form id="form-login">
           <input type="email" name="email" placeholder="Email" required />
-          <input type="password" name="password" placeholder="Password" required />
+          <div class="password-visibility-wrap">
+            <input type="password" name="password" data-password-input placeholder="Password" required />
+            <button type="button" class="password-toggle-btn" data-password-toggle aria-label="Show password" aria-pressed="false">
+              <svg class="password-eye-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M2.2 12c1.55-3.17 4.98-6 9.8-6s8.25 2.83 9.8 6c-1.55 3.17-4.98 6-9.8 6s-8.25-2.83-9.8-6Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/>
+                <line class="password-eye-slash" x1="5" y1="19" x2="19" y2="5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
           <button type="submit" class="btn btn-primary btn-block">Log In</button>
           <p class="form-footer">
             <button type="button" class="link-btn" id="btn-forgot-password">Forgot password?</button>
@@ -246,7 +265,7 @@
 
     <!-- APP SHELL (logged in): topbar + sidebar + main -->
     <div id="app-shell" class="app-shell" hidden>
-      <header class="app-topbar">
+      <header class="app-topbar app-topbar--glass">
         <a href="#" class="app-topbar-logo"><span class="logo-ball">🎾</span><span>LoveAce</span></a>
         <nav class="app-topbar-nav">
           <button type="button" class="app-topbar-link active" data-screen="discovery">Discover</button>
@@ -256,35 +275,46 @@
         </nav>
         <div class="app-topbar-actions">
           <button type="button" class="app-icon-btn" id="btn-open-search" aria-label="Search">🔍</button>
-          <button type="button" class="app-icon-btn" aria-label="Likes">♥</button>
+          <button type="button" class="app-icon-btn app-icon-favorites" id="btn-topbar-favorites" data-screen="favorites" aria-label="Favorites"><svg class="app-topbar-icon-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
           <button type="button" class="app-icon-btn" data-screen="checkout" aria-label="Premium">🛒</button>
-          <button type="button" class="app-icon-btn app-icon-badge" id="btn-open-notifications" data-screen="notifications" aria-label="Notifications">🔔<span class="badge" id="notifications-badge">0</span></button>
-          <button type="button" class="app-avatar-btn header-menu" aria-label="Profile"><span class="app-avatar">👤</span><span id="topbar-user-name">You</span></button>
+          <button type="button" class="app-icon-btn app-icon-badge app-notify-btn" id="btn-open-notifications" data-screen="notifications" aria-label="Notifications"><span class="app-notify-wrap" aria-hidden="true">🔔<span class="app-notify-dot" id="app-notify-dot" hidden></span></span><span class="badge" id="notifications-badge">0</span></button>
+          <button type="button" class="app-avatar-btn header-menu" aria-label="Profile">
+            <span id="topbar-user-name" class="topbar-user-name">You</span>
+            <span class="app-avatar-status-wrap">
+              <span id="topbar-user-avatar" class="app-avatar app-avatar-photo" role="img" aria-hidden="true"></span>
+              <span class="app-online-dot" title="Online"></span>
+            </span>
+          </button>
         </div>
       </header>
+      <div id="api-status-banner" class="api-status-banner" role="status" aria-live="polite" hidden>
+        Connection to server lost. Retrying…
+      </div>
 
       <div class="app-body">
         <aside class="app-sidebar">
-          <div class="sidebar-logo">🎾</div>
-          <nav class="sidebar-nav">
-            <button type="button" class="sidebar-link active" data-screen="discovery"><span>🎾</span> Discover</button>
-            <button type="button" class="sidebar-link" data-screen="store"><span>🛍️</span> Store</button>
-            <button type="button" class="sidebar-link" data-screen="matches"><span>♥</span> Matches</button>
-            <button type="button" class="sidebar-link" data-screen="matches" data-tab="messages"><span>💬</span> Messages</button>
-            <button type="button" class="sidebar-link" data-screen="notifications"><span>🔔</span> Notifications</button>
-            <button type="button" class="sidebar-link" data-screen="favorites"><span>★</span> Favorites</button>
+          <nav class="sidebar-nav" aria-label="Main navigation">
+            <button type="button" class="sidebar-link active" data-screen="discovery"><span class="sidebar-link-icon" aria-hidden="true"><svg class="sidebar-nav-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="sidebar-link-label">Discover</span></button>
+            <button type="button" class="sidebar-link" data-screen="store"><span class="sidebar-link-icon" aria-hidden="true"><svg class="sidebar-nav-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4H6Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 6h18" stroke="currentColor" stroke-width="2"/><path d="M16 10a4 4 0 0 1-8 0" stroke="currentColor" stroke-width="2"/></svg></span><span class="sidebar-link-label">Store</span></button>
+            <button type="button" class="sidebar-link" data-screen="matches"><span class="sidebar-link-icon" aria-hidden="true"><svg class="sidebar-nav-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="sidebar-link-label">Matches</span></button>
+            <button type="button" class="sidebar-link" data-screen="matches" data-tab="messages"><span class="sidebar-link-icon" aria-hidden="true"><svg class="sidebar-nav-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="sidebar-link-label">Messages</span></button>
+            <button type="button" class="sidebar-link" data-screen="notifications"><span class="sidebar-link-icon" aria-hidden="true"><svg class="sidebar-nav-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="sidebar-link-label">Notifications</span></button>
+            <button type="button" class="sidebar-link" data-screen="favorites"><span class="sidebar-link-icon" aria-hidden="true"><svg class="sidebar-nav-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.77 5.82 22 7 14.14 2 9.27 8.91 8.26 12 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="sidebar-link-label">Favorites</span></button>
+            <div class="sidebar-boost sidebar-boost--premium" title="Boost profile">
+              <div class="sidebar-boost-glow" aria-hidden="true"></div>
+              <button type="button" class="btn btn-boost" id="btn-sidebar-boost" aria-label="Boost profile" data-boost-plan="profile_boost"><svg class="sidebar-boost-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+            </div>
           </nav>
-          <div class="sidebar-boost">
-            <button type="button" class="btn btn-boost" id="btn-sidebar-boost" aria-label="Get profile boost" data-boost-plan="profile_boost">⚡ Boost</button>
-            <p>Be seen first in Discover for 24 hours. One-tap purchase.</p>
-          </div>
           <div class="sidebar-suggested" id="sidebar-suggested"></div>
+          <button type="button" class="sidebar-avatar-btn" data-screen="profile" aria-label="Open profile">
+            <span id="sidebar-user-avatar" class="app-avatar app-avatar-photo" role="img" aria-hidden="true"></span>
+          </button>
         </aside>
 
         <main class="app-main">
       <!-- DISCOVERY / BROWSE (grid) -->
       <section id="screen-discovery" class="screen active">
-        <div class="discovery-intro">
+        <div class="discovery-intro discovery-intro--glass">
           <div class="browse-header">
             <h1 class="browse-title">Find your perfect match</h1>
           </div>
@@ -332,15 +362,21 @@
             <h2 class="browse-section-title">Sporty Singles Playing Nearby
               <button type="button" class="info-icon-btn" id="btn-discovery-info" aria-label="About this section">ⓘ</button>
             </h2>
-            <button type="button" class="btn btn-outline filters-burger" id="btn-filters-burger" aria-label="Apply filters"
-              data-closed-label="Filters" data-open-label="Apply Filters">
+            <button type="button" class="btn btn-outline filters-burger" id="btn-filters-burger" aria-label="Open advanced filters"
+              data-closed-label="Advanced filters" data-open-label="Apply filters">
               <span class="filters-burger-icon" aria-hidden="true">
                 <span class="filters-burger-line"></span>
                 <span class="filters-burger-line"></span>
                 <span class="filters-burger-line"></span>
               </span>
-              <span class="filters-burger-text">Filters</span>
+              <span class="filters-burger-text">Advanced filters</span>
             </button>
+            <div class="usta-filter-tabs" role="tablist" aria-label="USTA range filter">
+              <button type="button" class="usta-filter-tab active" data-usta-range="all" role="tab" aria-selected="true">All</button>
+              <button type="button" class="usta-filter-tab" data-usta-range="2.5-3.0" role="tab" aria-selected="false">2.5-3.0</button>
+              <button type="button" class="usta-filter-tab" data-usta-range="3.5-4.0" role="tab" aria-selected="false">3.5-4.0</button>
+              <button type="button" class="usta-filter-tab" data-usta-range="4.5-5.0" role="tab" aria-selected="false">4.5-5.0</button>
+            </div>
           </div>
         </div>
         <div id="modal-discovery-info" class="auth-modal" hidden>
@@ -350,26 +386,41 @@
             <h3 id="discovery-info-title">How this section works</h3>
             <p>These are nearby profiles selected by your current filters and activity.</p>
             <ul>
-              <li>Tap <strong>♥</strong> to like and try to match.</li>
-              <li>Tap <strong>✕</strong> to skip this profile.</li>
-              <li>Use the <strong>Filters</strong> button to refine age, location, and level.</li>
+              <li>Tap <strong>♥</strong> to like or <strong>⭐</strong> to super like — both can spark a match.</li>
+              <li>Tap <strong>✕</strong> to pass.</li>
+              <li>Use <strong>Filters</strong> to refine age, location, and level.</li>
             </ul>
             <button type="button" class="btn btn-primary btn-block" id="btn-discovery-info-ok">Got it</button>
           </div>
         </div>
         <div id="discovery-grid" class="discovery-grid"></div>
-        <p id="discovery-empty" class="discovery-empty" hidden>No more players right now. Try adjusting your filters.</p>
+        <p id="discovery-empty" class="discovery-empty" hidden role="status" aria-live="polite">No more players right now. Try adjusting your filters.</p>
         <!-- Swipe fallback (hidden by default, used if needed) -->
-        <div id="discovery-swipe" class="discovery-swipe">
-          <div id="discovery-card" class="discovery-card">
-            <div id="discovery-photo" class="discovery-photo"></div>
-            <div class="discovery-content">
-              <div id="discovery-name" class="discovery-phrase"></div>
-              <div id="discovery-meta" class="discovery-meta"></div>
+        <div id="discovery-swipe" class="discovery-swipe discovery-swipe--premium">
+          <div id="discovery-card" class="discovery-card discovery-card--hero" role="article" aria-label="Profile card">
+            <div class="discovery-card-inner">
+              <div id="discovery-photo" class="discovery-photo"></div>
+              <div class="discovery-card-gradient" aria-hidden="true"></div>
+              <div id="discovery-badges" class="discovery-badges discovery-badges--on-photo"></div>
+              <div class="discovery-card-info">
+                <div class="discovery-info-glass">
+                  <div id="discovery-name" class="discovery-name-block"></div>
+                  <div id="discovery-meta" class="discovery-secondary-line"></div>
+                  <div id="discovery-extra" class="discovery-extra-compact"></div>
+                  <div id="discovery-interests" class="discovery-interests" aria-label="Interests"></div>
+                  <div id="discovery-match-row" class="discovery-match-row">
+                    <span class="discovery-match-ring" aria-hidden="true"></span>
+                    <span id="discovery-match-pct" class="discovery-match-pct">92%</span>
+                    <span class="discovery-match-label">Match</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="discovery-actions">
+          <div class="discovery-heart-pop" id="discovery-heart-pop" aria-hidden="true">♥</div>
+          <div class="discovery-actions discovery-actions--triple">
             <button type="button" class="action-btn action-pass" id="btn-pass" aria-label="Pass">✕</button>
+            <button type="button" class="action-btn action-super" id="btn-super-like" aria-label="Super Like">⭐</button>
             <button type="button" class="action-btn action-like" id="btn-like" aria-label="Like">♥</button>
           </div>
         </div>
@@ -550,58 +601,266 @@
         </div>
       </section>
 
-      <!-- PROFILE / SETTINGS -->
+      <!-- PROFILE / SETTINGS (two-column layout like reference) -->
       <section id="screen-profile" class="screen">
-        <header class="screen-header header-blue">
-          <button type="button" class="header-back" data-goto="discovery" aria-label="Back">←</button>
-          <h2>Profile &amp; Settings</h2>
+        <header class="screen-header profile-settings-topbar">
+          <button type="button" class="header-back profile-settings-back" data-goto="discovery" aria-label="Back">←</button>
+          <h2 class="profile-settings-topbar-title">Settings</h2>
+          <div id="profile-header-avatar" class="profile-header-avatar profile-settings-topbar-avatar" role="img" aria-hidden="true"></div>
         </header>
-        <div class="form-card profile-card">
-          <h3>Edit profile</h3>
-          <form id="form-profile">
-            <div class="profile-photo-editor">
-              <div id="profile-photo-preview" class="profile-photo-preview" aria-label="Profile photo preview"></div>
-              <div class="profile-photo-controls">
-                <label class="btn btn-outline btn-block profile-upload-btn" for="profile-photo-file">Upload photo</label>
-                <input type="file" id="profile-photo-file" accept="image/*" hidden />
-                <input type="hidden" name="photo_url" id="profile-photo-url" />
-                <button type="button" class="btn btn-outline btn-block" id="btn-remove-profile-photo">Remove photo</button>
+
+        <div class="profile-settings-layout">
+          <nav class="profile-settings-nav" aria-label="Settings sections">
+            <button type="button" class="profile-nav-item active" data-profile-panel="edit" aria-current="page">
+              <span class="profile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+              <span class="profile-nav-text">
+                <span class="profile-nav-title">Edit profile</span>
+                <span class="profile-nav-desc">Change your profile information</span>
+              </span>
+              <span class="profile-nav-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="profile-nav-item" data-profile-panel="account">
+              <span class="profile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>
+              <span class="profile-nav-text">
+                <span class="profile-nav-title">Account</span>
+                <span class="profile-nav-desc">Password, sign-in safety, and account controls</span>
+              </span>
+              <span class="profile-nav-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="profile-nav-item" data-profile-panel="membership">
+              <span class="profile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6"/></svg></span>
+              <span class="profile-nav-text">
+                <span class="profile-nav-title">Membership</span>
+                <span class="profile-nav-desc">Plans, Boost, and Premium benefits</span>
+              </span>
+              <span class="profile-nav-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="profile-nav-item" data-profile-panel="location">
+              <span class="profile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+              <span class="profile-nav-text">
+                <span class="profile-nav-title">Location</span>
+                <span class="profile-nav-desc">Map preview from your saved location</span>
+              </span>
+              <span class="profile-nav-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="profile-nav-item" data-profile-panel="privacy">
+              <span class="profile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+              <span class="profile-nav-text">
+                <span class="profile-nav-title">Privacy policy</span>
+                <span class="profile-nav-desc">How we handle your data</span>
+              </span>
+              <span class="profile-nav-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="profile-nav-item" data-profile-panel="terms">
+              <span class="profile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+              <span class="profile-nav-text">
+                <span class="profile-nav-title">Terms &amp; conditions</span>
+                <span class="profile-nav-desc">Rules for using LoveAce</span>
+              </span>
+              <span class="profile-nav-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="profile-nav-item" data-profile-panel="help">
+              <span class="profile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+              <span class="profile-nav-text">
+                <span class="profile-nav-title">Help &amp; support</span>
+                <span class="profile-nav-desc">Get help or send feedback</span>
+              </span>
+              <span class="profile-nav-chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="profile-nav-footer">
+              <button type="button" class="btn profile-sidebar-logout" id="btn-logout-profile">Log out</button>
+            </div>
+          </nav>
+
+          <div class="profile-settings-main">
+            <div id="profile-panel-edit" class="profile-settings-panel active">
+              <div class="profile-panel-sheet">
+                <p id="profile-edit-welcome" class="profile-panel-kicker"></p>
+                <h3 class="profile-panel-heading">Edit profile</h3>
+                <form id="form-profile" class="profile-form-light">
+                  <div class="profile-edit-photo-block">
+                    <div id="profile-photo-preview" class="profile-photo-preview profile-photo-preview-circle" aria-label="Profile photo preview"></div>
+                    <div class="profile-photo-controls profile-photo-controls-inline">
+                      <label class="btn btn-outline profile-upload-btn" for="profile-photo-file">Upload photo</label>
+                      <input type="file" id="profile-photo-file" accept="image/*" hidden />
+                      <input type="hidden" name="photo_url" id="profile-photo-url" />
+                      <button type="button" class="btn btn-outline" id="btn-remove-profile-photo">Remove</button>
+                    </div>
+                  </div>
+                  <label class="profile-field-label"><span>Display name</span><input type="text" name="display_name" placeholder="Your name" maxlength="50" /></label>
+                  <label class="profile-field-label"><span>Age</span><input type="number" name="age" placeholder="Age" min="18" max="120" /></label>
+                  <label class="profile-field-label"><span>Gender</span>
+                    <select name="gender">
+                      <option value="">Select</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </label>
+                  <label class="profile-field-label"><span>Location</span><input type="text" name="location" id="profile-field-location" placeholder="City, area, or neighborhood" maxlength="100" /></label>
+                  <label class="profile-field-label"><span>USTA / NTRP level</span><input type="text" name="usta_level" placeholder="e.g. 4.0 USTA" maxlength="50" /></label>
+                  <label class="profile-field-label"><span>About you</span><textarea name="bio" placeholder="Tell others about your game and what you are looking for" maxlength="500" rows="4"></textarea></label>
+                  <label class="profile-field-label"><span>Match preference</span>
+                    <select name="looking_for">
+                      <option value="both">Hitting partner &amp; dating</option>
+                      <option value="dating">Dating</option>
+                      <option value="tennis">Tennis only</option>
+                    </select>
+                  </label>
+                  <button type="submit" class="btn btn-primary btn-block profile-save-btn">Save changes</button>
+                </form>
+                <p id="profile-save-error" class="form-error profile-inline-msg" hidden></p>
+                <p id="profile-save-ok" class="form-success profile-inline-msg" hidden>Profile saved.</p>
               </div>
             </div>
-            <input type="text" name="display_name" placeholder="Display name" maxlength="50" />
-            <input type="number" name="age" placeholder="Age" min="18" max="120" />
-            <select name="gender">
-              <option value="">Gender</option>
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-              <option value="Other">Other</option>
-            </select>
-            <input type="text" name="location" placeholder="Location" maxlength="100" />
-            <input type="text" name="usta_level" placeholder="Level (e.g. 4.0 USTA)" maxlength="50" />
-            <textarea name="bio" placeholder="Bio (max 500 characters)" maxlength="500" rows="3"></textarea>
-            <select name="looking_for">
-              <option value="both">Hitting partner &amp; dating</option>
-              <option value="dating">Dating</option>
-              <option value="tennis">Tennis only</option>
-            </select>
-            <button type="submit" class="btn btn-primary btn-block">Save profile</button>
-          </form>
-          <p id="profile-save-error" class="form-error" hidden></p>
-          <p id="profile-save-ok" class="form-success" hidden>Profile saved.</p>
 
-          <h3 class="profile-section-title">Change password</h3>
-          <form id="form-change-password">
-            <input type="password" name="current_password" placeholder="Current password" />
-            <input type="password" name="new_password" placeholder="New password" minlength="8" />
-            <input type="password" name="new_password_confirm" placeholder="Confirm new password" minlength="8" />
-            <button type="submit" class="btn btn-outline btn-block">Change password</button>
-          </form>
-          <p id="change-password-error" class="form-error" hidden></p>
-          <p id="change-password-ok" class="form-success" hidden>Password updated.</p>
+            <div id="profile-panel-account" class="profile-settings-panel">
+              <div class="profile-panel-sheet">
+                <h3 class="profile-panel-heading">Account</h3>
+                <p class="profile-panel-lead">Keep your password unique and never share it with anyone.</p>
+                <h4 class="profile-panel-sub">Change password</h4>
+                <form id="form-change-password" class="profile-form-light">
+                  <label class="profile-field-label"><span>Current password</span><input type="password" name="current_password" autocomplete="current-password" /></label>
+                  <label class="profile-field-label"><span>New password</span><input type="password" name="new_password" minlength="8" autocomplete="new-password" /></label>
+                  <label class="profile-field-label"><span>Confirm new password</span><input type="password" name="new_password_confirm" minlength="8" autocomplete="new-password" /></label>
+                  <button type="submit" class="btn btn-outline btn-block">Update password</button>
+                </form>
+                <p id="change-password-error" class="form-error profile-inline-msg" hidden></p>
+                <p id="change-password-ok" class="form-success profile-inline-msg" hidden>Password updated.</p>
+                <div class="profile-danger-zone">
+                  <h4 class="profile-panel-sub danger-label">Danger zone</h4>
+                  <p class="profile-panel-lead small">Deleting your account removes your profile, matches, and messages permanently.</p>
+                  <button type="button" class="btn btn-outline btn-block profile-delete-btn" id="btn-delete-account">Delete account</button>
+                </div>
+              </div>
+            </div>
 
-          <div class="profile-danger">
-            <button type="button" class="btn btn-outline btn-block" id="btn-logout-profile">Log out</button>
-            <button type="button" class="btn btn-outline btn-block" id="btn-delete-account">Delete account</button>
+            <div id="profile-panel-membership" class="profile-settings-panel">
+              <div class="profile-panel-sheet">
+                <h3 class="profile-panel-heading">Membership</h3>
+                <p class="profile-panel-lead">Premium lets you sell on the marketplace; Boost moves you to the top of Discover for 24 hours.</p>
+                <button type="button" class="btn btn-primary btn-block" id="btn-profile-open-checkout">View plans &amp; checkout</button>
+              </div>
+            </div>
+
+            <div id="profile-panel-location" class="profile-settings-panel">
+              <div class="profile-panel-sheet">
+                <h3 class="profile-panel-heading">Location</h3>
+                <p class="profile-map-hint profile-map-hint-light">Uses the location saved in Edit profile.</p>
+                <p id="profile-map-empty" class="profile-map-empty profile-map-empty-light" hidden>No location yet — add one under Edit profile.</p>
+                <div id="profile-map-frame-wrap" class="profile-map-frame-wrap profile-map-frame-light" hidden>
+                  <iframe id="profile-location-map" class="profile-location-map" title="Location map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen src="about:blank"></iframe>
+                </div>
+                <button type="button" class="btn btn-outline btn-block" id="btn-profile-open-maps">Open in Google Maps</button>
+              </div>
+            </div>
+
+            <div id="profile-panel-privacy" class="profile-settings-panel">
+              <div class="profile-panel-sheet">
+                <h3 class="profile-panel-heading">Privacy policy</h3>
+                <div class="profile-legal-block">
+                  <h4 class="profile-panel-sub">Effective date</h4>
+                  <p>This Privacy Policy is effective as of May 8, 2026. It explains what data LoveAce collects, how it is used, and your choices.</p>
+
+                  <h4 class="profile-panel-sub">What we collect</h4>
+                  <p>We collect account data (such as email and name), profile data (such as age, location, photos, tennis level, and preferences), app activity (likes, matches, messages, favorites), and basic technical data needed to run the service.</p>
+
+                  <h4 class="profile-panel-sub">How we use your data</h4>
+                  <p>We use your data to provide matching, messaging, subscriptions, store functionality, account security, fraud prevention, and product improvements.</p>
+
+                  <h4 class="profile-panel-sub">Payments and third parties</h4>
+                  <p>Payments are processed through Stripe. LoveAce does not store full card numbers. Certain service providers may process limited data on our behalf strictly to operate the app.</p>
+
+                  <h4 class="profile-panel-sub">Data sharing</h4>
+                  <p>We do not sell your personal information. We share data only when necessary to provide services, comply with legal obligations, enforce terms, or protect users and platform integrity.</p>
+
+                  <h4 class="profile-panel-sub">Data retention</h4>
+                  <p>We keep data only as long as needed for legitimate product and legal purposes, including fraud prevention, payment records, and dispute handling.</p>
+
+                  <h4 class="profile-panel-sub">Your controls</h4>
+                  <p>You can update profile information in-app and request account deletion from Account settings. Deletion removes active profile data, subject to required legal retention.</p>
+
+                  <h4 class="profile-panel-sub">Security</h4>
+                  <p>We use reasonable technical and organizational safeguards to protect data, but no method of storage or transmission is completely risk-free.</p>
+
+                  <h4 class="profile-panel-sub">International use</h4>
+                  <p>If you access LoveAce from different regions, your data may be processed where our service infrastructure or providers operate, in accordance with applicable law.</p>
+
+                  <h4 class="profile-panel-sub">Children's privacy</h4>
+                  <p>LoveAce is not intended for users who are not legally permitted to use this type of service in their jurisdiction.</p>
+
+                  <h4 class="profile-panel-sub">Policy updates and contact</h4>
+                  <p>We may update this Privacy Policy from time to time. Continued use after updates means you accept the revised policy. For privacy questions, contact <a href="mailto:kos.elpaz@gmail.com">kos.elpaz@gmail.com</a>.</p>
+                </div>
+              </div>
+            </div>
+
+            <div id="profile-panel-terms" class="profile-settings-panel">
+              <div class="profile-panel-sheet">
+                <h3 class="profile-panel-heading">Terms &amp; conditions</h3>
+                <div class="profile-legal-block">
+                  <h4 class="profile-panel-sub">Effective date</h4>
+                  <p>These Terms &amp; Conditions are effective as of May 8, 2026. By creating an account or using LoveAce, you agree to these terms.</p>
+
+                  <h4 class="profile-panel-sub">Operator information</h4>
+                  <p>LoveAce is operated by the LoveAce team. For legal and support notices, contact <a href="mailto:kos.elpaz@gmail.com">kos.elpaz@gmail.com</a>.</p>
+
+                  <h4 class="profile-panel-sub">Account and eligibility</h4>
+                  <p>You must provide accurate account information, keep your login credentials secure, and use your account only for yourself. You are responsible for all activity under your account.</p>
+                  <p>By using LoveAce, you confirm you are legally allowed to use this type of service under the laws that apply to you.</p>
+
+                  <h4 class="profile-panel-sub">Community conduct</h4>
+                  <p>You agree to communicate respectfully and not post illegal, abusive, deceptive, or harmful content. LoveAce may remove content or suspend accounts that violate these standards.</p>
+                  <p>Prohibited behavior includes harassment, impersonation, fraud, spam, and attempts to bypass account or payment controls.</p>
+
+                  <h4 class="profile-panel-sub">Payments, subscriptions, and Boost</h4>
+                  <p>Paid features (including Premium and Boost) are processed through the checkout flow shown in the app. Feature access begins after successful payment confirmation.</p>
+                  <p>Subscriptions may renew according to the plan you choose unless canceled before the renewal date. Taxes may apply based on your region.</p>
+                  <p>Unless required by law, completed purchases are non-refundable. Billing disputes should be reported promptly through support.</p>
+
+                  <h4 class="profile-panel-sub">Marketplace listings</h4>
+                  <p>Sellers must describe items honestly and upload accurate photos. Buyers and sellers are responsible for their own item decisions and local legal compliance.</p>
+                  <p>LoveAce may remove listings that appear misleading, prohibited, unsafe, or non-compliant with these terms.</p>
+
+                  <h4 class="profile-panel-sub">In-person safety</h4>
+                  <p>Meetups are at your own risk. Always meet in public places, inform someone you trust, and use your own judgment before meeting another user.</p>
+
+                  <h4 class="profile-panel-sub">Intellectual property</h4>
+                  <p>The LoveAce app, branding, and platform content are protected by applicable intellectual property laws. You may not copy, reverse engineer, or commercially exploit the service without permission.</p>
+                  <p>If you believe content infringes your rights, contact us with sufficient detail so we can review and take action where appropriate.</p>
+
+                  <h4 class="profile-panel-sub">Privacy and data retention</h4>
+                  <p>Your use of LoveAce is also governed by our Privacy Policy. We retain data only as needed for product operation, fraud prevention, legal compliance, and legitimate business purposes.</p>
+                  <p>You may request account deletion from Account settings; certain records may be retained where legally required.</p>
+
+                  <h4 class="profile-panel-sub">Limitation of liability</h4>
+                  <p>LoveAce is provided on an "as is" and "as available" basis. To the maximum extent allowed by law, we are not liable for indirect, incidental, or consequential damages.</p>
+                  <p>Our total liability for any claim related to the service is limited to the amount you paid to LoveAce in the 3 months before the claim, to the extent permitted by law.</p>
+
+                  <h4 class="profile-panel-sub">Termination</h4>
+                  <p>We may suspend or terminate access for violations of these terms, fraud risk, legal requirements, or abuse of the platform.</p>
+                  <p>You may stop using LoveAce at any time and request account deletion from the app.</p>
+
+                  <h4 class="profile-panel-sub">Governing law and disputes</h4>
+                  <p>These terms are governed by applicable local law where LoveAce operates, unless mandatory consumer law in your jurisdiction requires otherwise.</p>
+                  <p>Before filing a formal claim, both parties agree to first attempt good-faith resolution through support contact.</p>
+
+                  <h4 class="profile-panel-sub">Changes to terms</h4>
+                  <p>We may update these terms from time to time. Continued use of LoveAce after updates means you accept the revised terms.</p>
+                </div>
+              </div>
+            </div>
+
+            <div id="profile-panel-help" class="profile-settings-panel">
+              <div class="profile-panel-sheet">
+                <h3 class="profile-panel-heading">Help &amp; support</h3>
+                <p class="profile-panel-lead">Need something? Check your connection, restart the local API if you are developing, or reach out through your usual team channel.</p>
+                <p class="profile-panel-lead small">Tip: photo uploads must stay under the size limit after compression — try a smaller crop if save fails.</p>
+                <h4 class="profile-panel-sub">Contact us</h4>
+                <p class="profile-panel-lead small">Email support anytime and include your account email + a short issue description.</p>
+                <a class="btn btn-outline btn-block" href="mailto:kos.elpaz@gmail.com?subject=LoveAce%20Support%20Request">Contact us</a>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -632,21 +891,41 @@
           </div>
         </header>
         <div id="chat-messages" class="chat-messages"></div>
-        <div class="chat-input-wrap">
-          <button type="button" class="chat-attach" aria-label="Attach">📎</button>
-          <input type="text" id="chat-input" class="chat-input" placeholder="Type a message..." />
-          <button type="button" class="chat-send btn btn-primary" id="chat-send">Send</button>
+        <div class="chat-composer">
+          <div id="chat-voice-bar" class="chat-voice-bar" hidden>
+            <span class="chat-voice-pulse" aria-hidden="true"></span>
+            <span id="chat-voice-status" class="chat-voice-status">Recording…</span>
+            <span id="chat-voice-timer" class="chat-voice-timer">0:00</span>
+            <button type="button" class="btn btn-primary chat-voice-send" id="chat-voice-send">Send</button>
+            <button type="button" class="chat-voice-cancel" id="chat-voice-cancel">Cancel</button>
+          </div>
+          <div class="chat-input-wrap">
+            <div class="chat-attach-slot" id="chat-attach-slot">
+              <button type="button" class="chat-attach" id="chat-attach" aria-label="Attach" aria-haspopup="true" aria-expanded="false">📎</button>
+              <div id="chat-attach-menu" class="chat-attach-menu" hidden role="menu">
+                <button type="button" class="chat-attach-menu-item" id="chat-attach-photo" role="menuitem">Photo</button>
+                <button type="button" class="chat-attach-menu-item" id="chat-attach-voice" role="menuitem">Voice</button>
+              </div>
+            </div>
+            <input type="file" id="chat-image-file" accept="image/*" hidden />
+            <input type="text" id="chat-input" class="chat-input" placeholder="Type a message..." />
+            <button type="button" class="chat-send btn btn-primary" id="chat-send">Send</button>
+          </div>
         </div>
       </section>
 
       <!-- Match highlight modal -->
-      <div id="modal-match" class="modal" hidden>
-        <div class="modal-card match-highlight-card">
-          <h2>Match Highlight!</h2>
-          <div class="match-highlight-photo" id="match-highlight-photo"></div>
-          <p class="match-highlight-names" id="match-highlight-names">It's a Perfect Match!</p>
-          <p class="match-highlight-text">It's a Perfect Match!</p>
-          <button type="button" class="btn btn-primary btn-block" id="btn-start-chat">Start Chatting</button>
+      <div id="modal-match" class="modal modal-match-premium" hidden>
+        <div class="modal-card match-highlight-card match-highlight-card--premium">
+          <p class="match-its-kicker">It's a match</p>
+          <div class="match-duo-photos">
+            <div class="match-photo-circle match-photo-you" id="match-photo-you" role="img" aria-label="You"></div>
+            <div class="match-photo-circle match-photo-them" id="match-highlight-photo" role="img" aria-label="Match"></div>
+            <span class="match-duo-heart" aria-hidden="true">♥</span>
+          </div>
+          <p class="match-highlight-names" id="match-highlight-names">You &amp; Player</p>
+          <p class="match-highlight-text" id="match-highlight-text">Say hello and plan a hit.</p>
+          <button type="button" class="btn btn-primary btn-block match-chat-cta" id="btn-start-chat">Send a message</button>
         </div>
       </div>
 

@@ -6,6 +6,7 @@ import { requireAuth } from '../middleware/auth.js';
 const router = Router();
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
+const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
 const frontendUrl = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
 
 const PLANS = {
@@ -13,7 +14,7 @@ const PLANS = {
   profile_boost: {
     id: 'profile_boost',
     name: 'Profile Boost (24h)',
-    price: 599,
+    price: 199,
     period: 'one_time',
   },
   premium_monthly: { id: 'premium_monthly', name: 'Premium Monthly', price: 500, period: 'month' },
@@ -24,6 +25,47 @@ function planStripeDescription(plan) {
   if (plan.id === 'profile_boost') return 'Shown higher in Discover for 24 hours • one-time';
   if (plan.period === 'year') return 'Premium yearly subscription';
   return 'Premium monthly subscription';
+}
+
+function persistSuccessfulCheckout({ userId, planId, amountCents, stripeSessionId }) {
+  const plan = PLANS[planId] || PLANS.premium_monthly;
+  const cents = Number(amountCents ?? plan.price) || plan.price;
+
+  if (stripeSessionId) {
+    const existing = db.prepare(
+      'SELECT id, plan, amount_cents, status FROM subscriptions WHERE stripe_session_id = ? LIMIT 1'
+    ).get(stripeSessionId);
+    if (existing) {
+      return {
+        alreadyProcessed: true,
+        subscription: {
+          plan_id: existing.plan,
+          amount_cents: existing.amount_cents,
+          status: existing.status,
+        },
+      };
+    }
+  }
+
+  db.prepare(
+    'INSERT INTO subscriptions (user_id, plan, amount_cents, stripe_session_id, status) VALUES (?, ?, ?, ?, ?)'
+  ).run(userId, plan.id, cents, stripeSessionId || null, 'completed');
+
+  if (plan.id === 'profile_boost') {
+    db.prepare(
+      `UPDATE profiles SET boost_until = datetime('now', '+1 day'), updated_at = datetime('now') WHERE user_id = ?`
+    ).run(userId);
+  }
+
+  return {
+    alreadyProcessed: false,
+    subscription: {
+      plan_id: plan.id,
+      plan_name: plan.name,
+      amount_cents: cents,
+      status: 'completed',
+    },
+  };
 }
 
 router.get('/plans', (req, res) => {
@@ -42,6 +84,7 @@ router.get('/plans', (req, res) => {
     plans,
     stripe_enabled: stripeCheckoutAvailable,
     stripe_secret_configured: !!stripe,
+    stripe_webhook_configured: !!stripeWebhookSecret,
     frontend_url_configured: !!frontendUrl,
   });
 });
@@ -102,26 +145,71 @@ router.post('/confirm-session', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Payment not completed' });
     }
     const planId = session.metadata?.plan_id || 'premium_monthly';
-    const plan = PLANS[planId] || PLANS.premium_monthly;
     const userId = parseInt(session.metadata?.user_id || session.client_reference_id, 10);
     if (userId !== req.user.id) {
       return res.status(403).json({ error: 'Session does not match user' });
     }
-    db.prepare(
-      'INSERT INTO subscriptions (user_id, plan, amount_cents, status) VALUES (?, ?, ?, ?)'
-    ).run(userId, plan.id, plan.price, 'completed');
-    if (plan.id === 'profile_boost') {
-      db.prepare(
-        `UPDATE profiles SET boost_until = datetime('now', '+1 day'), updated_at = datetime('now') WHERE user_id = ?`
-      ).run(userId);
-    }
+    const persisted = persistSuccessfulCheckout({
+      userId,
+      planId,
+      amountCents: session.amount_total,
+      stripeSessionId: session.id,
+    });
     res.json({
       ok: true,
-      subscription: { plan_id: plan.id, plan_name: plan.name, amount_cents: plan.price, status: 'completed' },
+      already_processed: persisted.alreadyProcessed,
+      subscription: persisted.subscription,
     });
   } catch (err) {
     console.error('Confirm session error:', err);
     res.status(500).json({ error: err.message || 'Could not confirm payment' });
+  }
+});
+
+router.post('/webhook', async (req, res) => {
+  if (!stripe || !stripeWebhookSecret) {
+    return res.status(503).json({ error: 'Stripe webhook is not configured' });
+  }
+  const signature = req.headers['stripe-signature'];
+  if (!signature) {
+    return res.status(400).json({ error: 'Missing Stripe signature' });
+  }
+  if (!Buffer.isBuffer(req.body)) {
+    return res.status(400).json({ error: 'Webhook requires raw request body' });
+  }
+
+  let event;
+  try {
+    event = stripe.webhooks.constructEvent(req.body, signature, stripeWebhookSecret);
+  } catch (err) {
+    console.error('Stripe webhook signature error:', err.message || err);
+    return res.status(400).send(`Webhook Error: ${err.message || 'invalid signature'}`);
+  }
+
+  try {
+    if (
+      event.type === 'checkout.session.completed' ||
+      event.type === 'checkout.session.async_payment_succeeded'
+    ) {
+      const session = event.data.object;
+      const paymentStatus = session.payment_status;
+      if (paymentStatus === 'paid') {
+        const userId = parseInt(session.metadata?.user_id || session.client_reference_id, 10);
+        const planId = session.metadata?.plan_id || 'premium_monthly';
+        if (Number.isFinite(userId) && userId > 0) {
+          persistSuccessfulCheckout({
+            userId,
+            planId,
+            amountCents: session.amount_total,
+            stripeSessionId: session.id,
+          });
+        }
+      }
+    }
+    res.json({ received: true });
+  } catch (err) {
+    console.error('Stripe webhook processing error:', err);
+    res.status(500).json({ error: 'Webhook handler failed' });
   }
 });
 
@@ -133,17 +221,15 @@ router.post('/complete', requireAuth, (req, res) => {
     return res.status(400).json({ error: 'Use a paid plan at checkout' });
   }
   try {
-    db.prepare(
-      'INSERT INTO subscriptions (user_id, plan, amount_cents, status) VALUES (?, ?, ?, ?)'
-    ).run(req.user.id, plan.id, plan.price, 'completed');
-    if (plan.id === 'profile_boost') {
-      db.prepare(
-        `UPDATE profiles SET boost_until = datetime('now', '+1 day'), updated_at = datetime('now') WHERE user_id = ?`
-      ).run(req.user.id);
-    }
+    const persisted = persistSuccessfulCheckout({
+      userId: req.user.id,
+      planId: plan.id,
+      amountCents: plan.price,
+      stripeSessionId: null,
+    });
     res.status(201).json({
       ok: true,
-      subscription: { plan_id: plan.id, plan_name: plan.name, amount_cents: plan.price, status: 'completed' },
+      subscription: persisted.subscription,
     });
   } catch (err) {
     console.error('Checkout error:', err);

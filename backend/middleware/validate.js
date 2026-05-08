@@ -9,6 +9,8 @@ const LIMITS = {
   email: 255,
   bio: 500,
   message_body: 2000,
+  message_image_url: 300000,
+  message_voice_url: 1000000,
   location: 100,
   usta_level: 50,
   photo_url: 300000,
@@ -77,13 +79,34 @@ export function validateProfileUpdate(req, res, next) {
   next();
 }
 
-/** Validate message send: body required, max length */
+/** Validate message send: text and/or image and/or voice (data URLs), max length */
 export function validateMessage(req, res, next) {
-  const body = req.body.body;
-  if (body == null || trim(String(body)) === '') {
-    return res.status(400).json({ error: 'Message body is required' });
+  const body = req.body.body != null ? String(req.body.body) : '';
+  const imageUrl = req.body.image_url != null ? String(req.body.image_url) : '';
+  const voiceUrl = req.body.voice_url != null ? String(req.body.voice_url) : '';
+  const bodyTrimmed = trim(body);
+  const imageTrimmed = trim(imageUrl);
+  const voiceTrimmed = trim(voiceUrl);
+
+  if (!bodyTrimmed && !imageTrimmed && !voiceTrimmed) {
+    return res.status(400).json({ error: 'Message text, photo, or voice is required' });
   }
-  req.body.body = clampLength(String(body), LIMITS.message_body);
+
+  // Block obvious phone-number sharing patterns.
+  // Examples blocked: +1 555-123-4567, (555) 123 4567, 5551234567
+  const phoneLike = /(?:\+?\d[\d\-\s()]{7,}\d)/;
+  const digitsOnly = bodyTrimmed.replace(/\D/g, '');
+  if (phoneLike.test(bodyTrimmed) || digitsOnly.length >= 10) {
+    return res.status(400).json({ error: 'Sharing phone numbers in messages is not allowed.' });
+  }
+
+  if (voiceTrimmed && !/^data:audio\//i.test(voiceTrimmed)) {
+    return res.status(400).json({ error: 'Invalid voice attachment' });
+  }
+
+  req.body.body = clampLength(bodyTrimmed, LIMITS.message_body);
+  req.body.image_url = imageTrimmed ? clampLength(imageTrimmed, LIMITS.message_image_url) : null;
+  req.body.voice_url = voiceTrimmed ? clampLength(voiceTrimmed, LIMITS.message_voice_url) : null;
   next();
 }
 

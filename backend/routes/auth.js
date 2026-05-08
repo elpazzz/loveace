@@ -70,7 +70,7 @@ router.post('/signup', validateSignup, (req, res) => {
 
 router.post('/login', validateLogin, (req, res) => {
   const { email, password } = req.body;
-  const user = db.prepare('SELECT id, email, name, password_hash, email_verified FROM users WHERE email = ?').get(email);
+  const user = db.prepare('SELECT id, email, name, is_admin, password_hash, email_verified FROM users WHERE email = ?').get(email);
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
@@ -78,7 +78,7 @@ router.post('/login', validateLogin, (req, res) => {
     return res.status(403).json({ error: 'Please verify your email before signing in.' });
   }
   const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
-  res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
+  res.json({ token, user: { id: user.id, email: user.email, name: user.name, is_admin: Number(user.is_admin) === 1 } });
 });
 
 function randomToken() {

@@ -13,7 +13,7 @@ function areMatched(userId, otherId) {
 router.get('/conversations', requireAuth, (req, res) => {
   const userId = req.user.id;
   const messages = db.prepare(`
-    SELECT sender_id, receiver_id, body, created_at
+    SELECT sender_id, receiver_id, body, image_url, voice_url, created_at
     FROM messages
     WHERE sender_id = ? OR receiver_id = ?
     ORDER BY created_at DESC
@@ -30,7 +30,7 @@ router.get('/conversations', requireAuth, (req, res) => {
     conversations.push({
       user_id: otherId,
       other_user_id: otherId,
-      last_message: m.body,
+      last_message: m.body || (m.image_url ? '[Photo]' : m.voice_url ? '[Voice]' : ''),
       last_at: m.created_at,
       ...profile,
     });
@@ -45,7 +45,7 @@ router.get('/:other_user_id', requireAuth, (req, res) => {
     return res.status(403).json({ error: 'You can only message matches' });
   }
   const messages = db.prepare(`
-    SELECT id, sender_id, receiver_id, body, created_at
+    SELECT id, sender_id, receiver_id, body, image_url, voice_url, created_at
     FROM messages
     WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
     ORDER BY created_at ASC
@@ -54,7 +54,7 @@ router.get('/:other_user_id', requireAuth, (req, res) => {
 });
 
 router.post('/', requireAuth, validateMessage, (req, res) => {
-  const { receiver_id, body } = req.body;
+  const { receiver_id, body, image_url, voice_url } = req.body;
   const senderId = req.user.id;
   if (!receiver_id) {
     return res.status(400).json({ error: 'receiver_id required' });
@@ -62,8 +62,12 @@ router.post('/', requireAuth, validateMessage, (req, res) => {
   if (!areMatched(senderId, receiver_id)) {
     return res.status(403).json({ error: 'You can only message matches' });
   }
-  const result = db.prepare('INSERT INTO messages (sender_id, receiver_id, body) VALUES (?, ?, ?)').run(senderId, receiver_id, body);
-  const msg = db.prepare('SELECT id, sender_id, receiver_id, body, created_at FROM messages WHERE id = ?').get(result.lastInsertRowid);
+  const result = db
+    .prepare('INSERT INTO messages (sender_id, receiver_id, body, image_url, voice_url) VALUES (?, ?, ?, ?, ?)')
+    .run(senderId, receiver_id, body || '', image_url || null, voice_url || null);
+  const msg = db
+    .prepare('SELECT id, sender_id, receiver_id, body, image_url, voice_url, created_at FROM messages WHERE id = ?')
+    .get(result.lastInsertRowid);
   db.prepare('INSERT INTO activity (user_id, type, actor_id) VALUES (?, ?, ?)').run(receiver_id, 'message', senderId);
   res.status(201).json(msg);
 });

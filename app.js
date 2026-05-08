@@ -1,7 +1,28 @@
 (function () {
   'use strict';
 
-  const API_BASE = window.API_BASE || (typeof location !== 'undefined' && location.origin ? location.origin + '/api' : 'http://localhost:4000/api');
+  const API_BASE_CANDIDATES = (function () {
+    var out = [];
+    function pushBase(base) {
+      if (!base) return;
+      var normalized = String(base).replace(/\/$/, '');
+      if (normalized && out.indexOf(normalized) === -1) out.push(normalized);
+    }
+    pushBase(window.API_BASE);
+    if (typeof location !== 'undefined' && location.origin && /^https?:/i.test(location.origin)) {
+      pushBase(location.origin + '/api');
+    }
+    pushBase('http://localhost:4000/api');
+    pushBase('http://127.0.0.1:4000/api');
+    return out;
+  })();
+  let API_BASE = API_BASE_CANDIDATES[0] || 'http://localhost:4000/api';
+  const IS_LOCALHOST = (function () {
+    if (typeof location === 'undefined' || !location.hostname) return true;
+    var h = String(location.hostname).toLowerCase();
+    return h === 'localhost' || h === '127.0.0.1' || h.endsWith('.local');
+  })();
+  const STORE_DEMO_FALLBACK_ENABLED = IS_LOCALHOST;
 
   function el(id) {
     return document.getElementById(id);
@@ -21,18 +42,68 @@
     return t ? { Authorization: 'Bearer ' + t } : {};
   }
 
+  function setApiStatus(isOnline, text) {
+    var banner = el('api-status-banner');
+    if (!banner) return;
+    if (isOnline) {
+      banner.hidden = true;
+      return;
+    }
+    banner.textContent = text || 'Connection to server lost. Retrying…';
+    banner.hidden = false;
+  }
+
+  function setPasswordVisible(input, btn, visible) {
+    if (!input || !btn) return;
+    input.type = visible ? 'text' : 'password';
+    btn.classList.toggle('is-visible', visible);
+    btn.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+  }
+
+  function resolvePasswordInput(btn) {
+    var wrap = btn ? btn.closest('.password-visibility-wrap') : null;
+    if (!wrap) return null;
+    return wrap.querySelector('input[data-password-input], input[type="password"], input[type="text"]');
+  }
+
+  document.querySelectorAll('[data-password-toggle]').forEach(function (btn) {
+    var input = resolvePasswordInput(btn);
+    setPasswordVisible(input, btn, false);
+  });
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-password-toggle]') : null;
+    if (!btn) return;
+    var input = resolvePasswordInput(btn);
+    if (!input) return;
+    setPasswordVisible(input, btn, input.type === 'password');
+  });
+
   async function api(method, path, body) {
     const opts = { method, headers: { 'Content-Type': 'application/json', ...authHeaders() } };
     if (body && (method === 'POST' || method === 'PATCH')) opts.body = JSON.stringify(body);
-    let res;
-    try {
-      res = await fetch(API_BASE + path, opts);
-    } catch (err) {
-      const msg = (err.message || '').toLowerCase();
-      if (msg.includes('fetch') || msg === 'networkerror') {
-        throw new Error('Cannot reach server. Start the backend: cd backend && npm run dev');
+    let res = null;
+    let networkErr = null;
+    var orderedBases = [API_BASE].concat(API_BASE_CANDIDATES.filter(function (b) { return b !== API_BASE; }));
+    for (var i = 0; i < orderedBases.length; i++) {
+      var base = orderedBases[i];
+      try {
+        res = await fetch(base + path, opts);
+        API_BASE = base;
+        setApiStatus(true);
+        break;
+      } catch (err) {
+        networkErr = err;
       }
-      throw err;
+    }
+    if (!res) {
+      const msg = String((networkErr && networkErr.message) || '').toLowerCase();
+      if (msg.includes('fetch') || msg === 'networkerror' || networkErr) {
+        setApiStatus(false, 'Connection to server lost. Check backend and network.');
+        throw new Error('Cannot reach server. Start backend: cd backend && npm --prefix backend start (or npm run dev).');
+      }
+      throw networkErr || new Error('Network request failed');
     }
     if (res.status === 204) return {};
     const data = await res.json().catch(() => ({}));
@@ -44,14 +115,20 @@
   const appShell = el('app-shell');
   const welcomeScreen = el('screen-welcome');
   let chatPollingInterval = null;
+  let matchModalMatchedUser = null;
 
   function showScreen(screenId, options = {}) {
     screens.forEach(function (s) {
       s.classList.toggle('active', s.id === 'screen-' + screenId);
     });
+    if (appShell) appShell.setAttribute('data-active-screen', screenId);
     if (screenId !== 'chat' && chatPollingInterval) {
       clearInterval(chatPollingInterval);
       chatPollingInterval = null;
+    }
+    if (screenId !== 'chat') {
+      closeChatAttachMenu();
+      cancelVoiceRecording();
     }
     if (screenId !== 'discovery') {
       var discoverySection = el('screen-discovery');
@@ -84,6 +161,7 @@
     if (screenId === 'favorites' && typeof loadFavorites === 'function') loadFavorites();
     if (screenId === 'notifications' && typeof loadNotifications === 'function') loadNotifications();
     if (screenId === 'profile' && typeof loadProfileForm === 'function') loadProfileForm();
+    if (screenId === 'profile' && typeof setProfilePanel === 'function') setProfilePanel('edit');
     if (screenId === 'reset') {
       var tokenInput = el('reset-token');
       var stored = sessionStorage.getItem(RESET_TOKEN_KEY);
@@ -101,21 +179,32 @@
 
   function setLoggedIn(loggedIn) {
     if (loggedIn) {
-      if (welcomeScreen) welcomeScreen.classList.remove('active');
-      if (appShell) appShell.hidden = false;
+      // Safety: ensure auth overlay never blocks app interactions after login.
+      closeAuthModal();
+      // Hard guard: fully hide welcome layer so it can never intercept clicks.
+      if (welcomeScreen) {
+        welcomeScreen.classList.remove('active');
+        welcomeScreen.hidden = true;
+      }
+      var modalSearch = el('modal-search');
+      if (modalSearch) modalSearch.hidden = true;
       var modalMatch = el('modal-match');
       if (modalMatch) modalMatch.hidden = true;
+      document.body.style.overflow = '';
+      if (appShell) appShell.hidden = false;
       showScreen('discovery');
       if (typeof loadDiscovery === 'function') loadDiscovery();
       if (typeof loadMatches === 'function') loadMatches();
       if (typeof loadNotifications === 'function') loadNotifications();
       api('GET', '/users/me').then(function (d) {
-        var nameEl = el('topbar-user-name');
-        if (nameEl && d.user) nameEl.textContent = d.user.name || d.profile?.display_name || 'You';
+        syncUserShellFromMeData(d);
       }).catch(function () {});
     } else {
       if (appShell) appShell.hidden = true;
-      if (welcomeScreen) welcomeScreen.classList.add('active');
+      if (welcomeScreen) {
+        welcomeScreen.hidden = false;
+        welcomeScreen.classList.add('active');
+      }
       setToken(null);
     }
   }
@@ -178,6 +267,10 @@
   if (el('discovery-info-backdrop')) el('discovery-info-backdrop').addEventListener('click', closeDiscoveryInfo);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && el('modal-discovery-info') && !el('modal-discovery-info').hidden) closeDiscoveryInfo();
+    if (e.key === 'Escape' && el('modal-match') && !el('modal-match').hidden) {
+      el('modal-match').hidden = true;
+      matchModalMatchedUser = null;
+    }
   });
   if (el('btn-open-search')) el('btn-open-search').addEventListener('click', openSearchModal);
   if (el('btn-search-close')) el('btn-search-close').addEventListener('click', closeSearchModal);
@@ -567,6 +660,10 @@
 
   async function loadDiscovery() {
     try {
+      function levelNumFromText(v) {
+        var m = String(v || '').match(/(\d+(?:\.\d+)?)/);
+        return m ? Number(m[1]) : NaN;
+      }
       const qParts = [];
       qParts.push('limit=50');
 
@@ -590,21 +687,40 @@
         qParts.push('location=' + encodeURIComponent(String(locSelect.value)));
       }
 
-      // Optional: explicit USTA select in discovery filters
+      // USTA filter from inline tabs in header (preferred)
+      var activeUstaTab = document.querySelector('#screen-discovery .usta-filter-tab.active');
+      var activeUstaRange = activeUstaTab ? String(activeUstaTab.getAttribute('data-usta-range') || '') : '';
+
+      if (activeUstaRange && activeUstaRange !== 'all') {
+        var parts = activeUstaRange.split('-');
+        if (parts[0]) qParts.push('level=' + encodeURIComponent(parts[0]));
+      }
+
+      // Optional: explicit USTA select in legacy discovery filters
       const ustaSelect = el('filter-usta');
       const ustaText = ustaSelect ? String(ustaSelect.value || '') : '';
       const ustaMatch = ustaText.match(/(\d+(?:\.\d+)?)/);
-      if (ustaMatch) {
+      if (!activeUstaRange && ustaMatch) {
         qParts.push('level=' + encodeURIComponent(ustaMatch[1]));
       }
 
       // Fallback: level from "Find" screen range slider
       const levelEl = el('find-level');
       const level = levelEl ? levelEl.value : '';
-      if (!ustaMatch && level) qParts.push('level=' + encodeURIComponent(level));
+      if (!activeUstaRange && !ustaMatch && level) qParts.push('level=' + encodeURIComponent(level));
 
       const url = '/discovery?' + qParts.join('&');
       discoveryStack = await api('GET', url);
+      if (activeUstaRange && activeUstaRange !== 'all') {
+        var r = activeUstaRange.split('-');
+        var min = Number(r[0]);
+        var max = Number(r[1]);
+        discoveryStack = discoveryStack.filter(function (p) {
+          var n = levelNumFromText(p.usta_level);
+          if (!Number.isFinite(n)) return false;
+          return n >= min && n <= max;
+        });
+      }
       currentDiscoveryIndex = 0;
       renderDiscoveryCard();
     } catch (err) {
@@ -672,6 +788,98 @@
     });
   }
 
+  function discoveryHash(n, salt) {
+    var s = String(n) + (salt || '');
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) - h) + s.charCodeAt(i) | 0;
+    return Math.abs(h);
+  }
+  function discoveryMatchPercent(userId) {
+    return 74 + (discoveryHash(userId, 'm') % 25);
+  }
+  function discoveryDistanceMi(userId) {
+    var opts = [1, 2, 3, 5, 8, 12, 18];
+    return opts[discoveryHash(userId, 'd') % opts.length];
+  }
+  function availabilityFromProfile(p) {
+    var v = String(p.looking_for || 'both').toLowerCase();
+    if (v === 'dating') return 'Weekends · Evenings';
+    if (v === 'tennis') return 'Weekdays · AM';
+    return 'Flexible · Evenings';
+  }
+  function playingStyleFromProfile(p) {
+    var tags = Array.isArray(p.tags) ? p.tags.map(function (t) { return String(t).toLowerCase(); }) : [];
+    var joined = tags.join(' ');
+    if (joined.indexOf('aggress') >= 0) return 'Aggressive';
+    if (joined.indexOf('baseline') >= 0) return 'Baseline';
+    if (joined.indexOf('volley') >= 0) return 'Serve & volley';
+    var pool = ['Baseline grinder', 'Aggressive baseliner', 'All-court', 'Counter-puncher', 'Big server'];
+    return pool[discoveryHash(p.user_id, 's') % pool.length];
+  }
+  function interestsHtmlFromProfile(p) {
+    var tags = Array.isArray(p.tags) ? p.tags : [];
+    var map = { tennis: '🎾 Tennis', fitness: '💪 Fitness', coffee: '☕ Coffee', travel: '✈ Travel', doubles: '🎾 Doubles', singles: '🎾 Singles' };
+    var chips = [];
+    tags.slice(0, 4).forEach(function (t) {
+      var k = String(t).toLowerCase();
+      var label = map[k] || ('✨ ' + escapeHtml(String(t).slice(0, 14)));
+      chips.push('<span class="discovery-chip">' + label + '</span>');
+    });
+    if (chips.length < 2) {
+      chips.unshift('<span class="discovery-chip">🎾 Tennis</span>');
+      chips.push('<span class="discovery-chip">💪 Fitness</span>');
+    }
+    return chips.slice(0, 4).join('');
+  }
+
+  function setDiscoveryActionsBusy(busy) {
+    var wrap = el('discovery-swipe');
+    var btns = document.querySelectorAll('#discovery-swipe .action-btn');
+    if (wrap) wrap.setAttribute('aria-busy', busy ? 'true' : 'false');
+    btns.forEach(function (b) {
+      b.disabled = !!busy;
+    });
+    if (wrap) wrap.classList.toggle('discovery-swipe--busy', !!busy);
+  }
+
+  function isDiscoveryActionsBusy() {
+    var w = el('discovery-swipe');
+    return w && w.getAttribute('aria-busy') === 'true';
+  }
+
+  function uxTapFeedback() {
+    try {
+      if (navigator.vibrate) navigator.vibrate(10);
+    } catch (_) {}
+  }
+
+  function discoveryAnimateOut(direction, done) {
+    var card = el('discovery-card');
+    if (!card) {
+      if (typeof done === 'function') done();
+      return;
+    }
+    card.classList.remove('swipe-out-left', 'swipe-out-right', 'swipe-out-up');
+    requestAnimationFrame(function () {
+      if (direction === 'left') card.classList.add('swipe-out-left');
+      else if (direction === 'up') card.classList.add('swipe-out-up');
+      else card.classList.add('swipe-out-right');
+    });
+    setTimeout(function () {
+      card.classList.remove('swipe-out-left', 'swipe-out-right', 'swipe-out-up');
+      if (typeof done === 'function') done();
+    }, 300);
+  }
+
+  function triggerHeartPop() {
+    var h = el('discovery-heart-pop');
+    if (!h) return;
+    h.classList.remove('is-pop');
+    void h.offsetWidth;
+    h.classList.add('is-pop');
+    setTimeout(function () { h.classList.remove('is-pop'); }, 450);
+  }
+
   function renderDiscoveryCard() {
     const profile = discoveryStack[currentDiscoveryIndex];
     const card = el('discovery-card');
@@ -684,9 +892,16 @@
     if (!profile) {
       if (card) card.hidden = true;
       if (swipeWrap) swipeWrap.hidden = true;
-      if (nameEl) nameEl.textContent = '';
-      if (metaEl) metaEl.textContent = '';
+      if (nameEl) nameEl.innerHTML = '';
+      if (metaEl) metaEl.innerHTML = '';
+      var ex = el('discovery-extra');
+      if (ex) ex.innerHTML = '';
+      var intEl = el('discovery-interests');
+      if (intEl) intEl.innerHTML = '';
+      var bd = el('discovery-badges');
+      if (bd) bd.innerHTML = '';
       if (emptyEl) emptyEl.hidden = false;
+      setDiscoveryActionsBusy(false);
       return;
     }
     if (swipeWrap) swipeWrap.hidden = false;
@@ -694,69 +909,160 @@
     card.hidden = false;
     const name = profile.display_name || profile.name || 'Player';
     const age = profile.age != null ? profile.age : '';
+    const pct = discoveryMatchPercent(profile.user_id);
+    var pctEl = el('discovery-match-pct');
+    if (pctEl) pctEl.textContent = String(pct) + '%';
+
+    var badgesEl = el('discovery-badges');
+    if (badgesEl) {
+      var online = discoveryHash(profile.user_id, 'o') % 3 !== 0;
+      var ustaBadge = profile.usta_level
+        ? '<span class="discovery-pill discovery-pill--usta">' + escapeHtml(String(profile.usta_level)) + ' USTA</span>'
+        : '';
+      var onlineBadge = online
+        ? '<span class="discovery-pill discovery-pill--online"><span class="discovery-pulse-dot" aria-hidden="true"></span>ONLINE NOW</span>'
+        : '';
+      badgesEl.innerHTML =
+        '<div class="discovery-badge-col discovery-badge-col-left">' + onlineBadge + '</div>' +
+        '<div class="discovery-badge-col discovery-badge-col-right">' + ustaBadge + '</div>';
+    }
+
     if (nameEl) {
-      nameEl.innerHTML = '<span class="discovery-name-text">' + escapeHtml(name) + '</span>' +
-        (age ? ' <span class="discovery-age">' + escapeHtml(String(age)) + '</span>' : '');
+      nameEl.innerHTML =
+        '<span class="discovery-name-text">' + escapeHtml(name) + '</span>' +
+        (age ? '<span class="discovery-age-chip">' + escapeHtml(String(age)) + '</span>' : '');
     }
     if (metaEl) {
-      const levelHtml = profile.usta_level ? '<span class="discovery-level">' + escapeHtml(String(profile.usta_level)) + '</span>' : '';
-      const locationHtml = profile.location ? '<span class="discovery-location">' + escapeHtml(String(profile.location)) + '</span>' : '';
-      metaEl.innerHTML = levelHtml && locationHtml ? levelHtml + ' <span class="discovery-meta-sep">|</span> ' + locationHtml : (levelHtml || locationHtml || '—');
+      var parts = [];
+      parts.push('<span class="discovery-dist">' + discoveryDistanceMi(profile.user_id) + ' mi</span>');
+      parts.push('<span class="discovery-style-inline">' + escapeHtml(playingStyleFromProfile(profile)) + '</span>');
+      metaEl.innerHTML =
+        '<p class="discovery-meta-line" role="text">' +
+        parts.join('<span class="discovery-sep" aria-hidden="true">·</span>') +
+        '</p>';
     }
+    var extraEl = el('discovery-extra');
+    if (extraEl) {
+      extraEl.innerHTML = '';
+    }
+    var intEl = el('discovery-interests');
+    if (intEl) intEl.innerHTML = interestsHtmlFromProfile(profile);
+
     if (photoEl) {
       if (profile.photo_url) {
         photoEl.style.backgroundImage = 'url(\'' + String(profile.photo_url).replace(/'/g, '%27') + '\')';
         photoEl.style.backgroundPosition = 'center';
         photoEl.style.backgroundSize = 'cover';
       } else {
-        photoEl.style.backgroundImage = 'linear-gradient(145deg, var(--green-light) 0%, var(--green) 100%)';
+        photoEl.style.backgroundImage =
+          'linear-gradient(145deg, rgba(123,97,255,0.55) 0%, rgba(255,122,217,0.45) 50%, rgba(15,15,26,0.9) 100%)';
         photoEl.style.backgroundPosition = '';
         photoEl.style.backgroundSize = '';
       }
     }
+    card.classList.remove('ux-card-enter');
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        card.classList.add('ux-card-enter');
+      });
+    });
+    setTimeout(function () {
+      card.classList.remove('ux-card-enter');
+    }, 700);
+  }
+
+  function advanceDiscoveryIndex() {
+    currentDiscoveryIndex++;
+    renderDiscoveryCard();
+    setDiscoveryActionsBusy(false);
   }
 
   if (el('btn-like')) {
     el('btn-like').addEventListener('click', async function () {
+      if (isDiscoveryActionsBusy()) return;
       const profile = discoveryStack[currentDiscoveryIndex];
       if (!profile) return;
+      setDiscoveryActionsBusy(true);
+      uxTapFeedback();
       try {
         const data = await api('POST', '/likes', { to_user_id: profile.user_id });
         if (data.matched) {
           showMatchModal(profile);
           loadMatches();
         }
-        currentDiscoveryIndex++;
-        renderDiscoveryCard();
+        triggerHeartPop();
+        discoveryAnimateOut('right', advanceDiscoveryIndex);
       } catch (e) {
-        currentDiscoveryIndex++;
-        renderDiscoveryCard();
+        discoveryAnimateOut('right', advanceDiscoveryIndex);
+      }
+    });
+  }
+  if (el('btn-super-like')) {
+    el('btn-super-like').addEventListener('click', async function () {
+      if (isDiscoveryActionsBusy()) return;
+      const profile = discoveryStack[currentDiscoveryIndex];
+      if (!profile) return;
+      setDiscoveryActionsBusy(true);
+      uxTapFeedback();
+      try {
+        const data = await api('POST', '/likes', { to_user_id: profile.user_id });
+        if (data.matched) {
+          showMatchModal(profile);
+          loadMatches();
+        }
+        triggerHeartPop();
+        discoveryAnimateOut('up', advanceDiscoveryIndex);
+      } catch (e) {
+        discoveryAnimateOut('up', advanceDiscoveryIndex);
       }
     });
   }
   if (el('btn-pass')) {
     el('btn-pass').addEventListener('click', async function () {
+      if (isDiscoveryActionsBusy()) return;
       const profile = discoveryStack[currentDiscoveryIndex];
       if (!profile) return;
+      setDiscoveryActionsBusy(true);
+      uxTapFeedback();
       try {
         await api('POST', '/passes', { to_user_id: profile.user_id });
       } catch (_) {}
-      currentDiscoveryIndex++;
-      renderDiscoveryCard();
+      discoveryAnimateOut('left', advanceDiscoveryIndex);
     });
   }
 
-  let matchModalMatchedUser = null;
   function showMatchModal(profile) {
     matchModalMatchedUser = profile;
     const modal = el('modal-match');
     const namesEl = el('match-highlight-names');
     const photoEl = el('match-highlight-photo');
-    if (namesEl) namesEl.textContent = (profile.display_name || profile.name) + ' & You';
+    const subEl = el('match-highlight-text');
+    const youEl = el('match-photo-you');
+    const ta = el('topbar-user-avatar');
+    if (namesEl) {
+      namesEl.textContent = (profile.display_name || profile.name || 'Player') + ' · You';
+    }
+    if (subEl) subEl.textContent = 'Say hello and plan your first hit together.';
+    if (youEl && ta) {
+      var bg = window.getComputedStyle(ta).backgroundImage;
+      if (bg && bg !== 'none') {
+        youEl.style.backgroundImage = bg;
+        youEl.style.backgroundSize = 'cover';
+        youEl.style.backgroundPosition = 'center';
+      } else if (ta.style && ta.style.background) {
+        youEl.style.background = ta.style.background;
+      } else {
+        youEl.style.backgroundImage =
+          'linear-gradient(145deg, rgba(123,97,255,0.5), rgba(255,122,217,0.45))';
+      }
+    }
     if (photoEl && profile.photo_url) {
       photoEl.style.backgroundImage = 'url(\'' + String(profile.photo_url).replace(/'/g, '%27') + '\')';
       photoEl.style.backgroundPosition = 'center';
       photoEl.style.backgroundSize = 'cover';
+    } else if (photoEl) {
+      photoEl.style.backgroundImage =
+        'linear-gradient(145deg, rgba(123,97,255,0.55), rgba(255,122,217,0.4))';
     }
     if (modal) modal.hidden = false;
   }
@@ -820,7 +1126,18 @@
       loadDiscovery();
     });
   }
-  document.querySelectorAll('.app-topbar-link, .sidebar-link').forEach(function (btn) {
+  document.querySelectorAll('#screen-discovery .usta-filter-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('#screen-discovery .usta-filter-tab').forEach(function (t) {
+        var on = t === tab;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      showScreen('discovery');
+      loadDiscovery();
+    });
+  });
+  document.querySelectorAll('.app-topbar-link, .sidebar-link, .sidebar-avatar-btn, .sidebar-premium-cta').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var screen = btn.getAttribute('data-screen');
       var tab = btn.getAttribute('data-tab');
@@ -1011,6 +1328,15 @@
   var storeMerchCache = [];
   var storeListingsCache = [];
   var storeStripeEnabled = false;
+  var STORE_DEMO_MERCH = [
+    { id: 'demo-merch-1', title: 'LoveAce Performance Cap', description: 'Breathable match-day cap with moisture-wicking band.', price_cents: 2900, image_url: '' },
+    { id: 'demo-merch-2', title: 'LoveAce Club Hoodie', description: 'Premium cotton-blend hoodie for warmups and cool evenings.', price_cents: 5400, image_url: '' },
+    { id: 'demo-merch-3', title: 'LoveAce Court Towel', description: 'Soft microfiber towel for training and match sessions.', price_cents: 1900, image_url: '' },
+  ];
+  var STORE_DEMO_LISTINGS = [
+    { id: 'demo-listing-1', seller_user_id: 1, seller_name: 'CourtMate', title: 'Babolat Pure Aero 2021', description: 'Lightly used, grip 4 3/8, freshly restrung.', condition: 'Lightly used', price_cents: 13900, image_url: '' },
+    { id: 'demo-listing-2', seller_user_id: 2, seller_name: 'TopspinNYC', title: 'Asics Gel Resolution 9', description: 'Great support, worn for two sessions only.', condition: 'Like new', price_cents: 7800, image_url: '' },
+  ];
 
   function formatStorePrice(cents) {
     return '$' + (Number(cents) / 100).toFixed(2);
@@ -1057,6 +1383,7 @@
       return;
     }
     grid.innerHTML = storeMerchCache.map(function (item) {
+      var demoOnly = String(item.id).indexOf('demo-') === 0;
       return (
         '<article class="store-card">' +
         '<div class="store-card-photo" style="' + merchBg(item.image_url) + '"></div>' +
@@ -1065,7 +1392,9 @@
         '<p class="store-card-desc">' + escapeHtml(String(item.description || '').slice(0, 140)) + '</p>' +
         '<div class="store-card-row">' +
         '<span class="store-card-price">' + formatStorePrice(item.price_cents) + '</span>' +
-        '<button type="button" class="btn btn-primary store-add-merch" data-merch-id="' + item.id + '">Add to cart</button>' +
+        (demoOnly
+          ? '<button type="button" class="btn btn-outline" disabled>Demo only</button>'
+          : '<button type="button" class="btn btn-primary store-add-merch" data-merch-id="' + item.id + '">Add to cart</button>') +
         '</div></div></article>'
       );
     }).join('');
@@ -1079,6 +1408,7 @@
       return;
     }
     grid.innerHTML = storeListingsCache.map(function (l) {
+      var demoOnly = String(l.id).indexOf('demo-') === 0;
       return (
         '<article class="store-card store-card-market" data-listing-id="' + l.id + '">' +
         '<div class="store-card-photo" style="' + merchBg(l.image_url) + '"></div>' +
@@ -1089,7 +1419,9 @@
         '<p class="store-card-desc">' + escapeHtml(String(l.description || '').slice(0, 120)) + '</p>' +
         '<div class="store-card-row">' +
         '<span class="store-card-price">' + formatStorePrice(l.price_cents) + '</span>' +
-        '<button type="button" class="btn btn-outline store-add-listing" data-listing-id="' + l.id + '">Add to cart</button>' +
+        (demoOnly
+          ? '<button type="button" class="btn btn-outline" disabled>Demo only</button>'
+          : '<button type="button" class="btn btn-outline store-add-listing" data-listing-id="' + l.id + '">Add to cart</button>') +
         '</div></div></article>'
       );
     }).join('');
@@ -1154,20 +1486,32 @@
   async function loadStore() {
     updateStoreCartBadge();
     renderStoreCartModal();
+    var merchLoadFailed = false;
+    var marketLoadFailed = false;
     try {
       storeMerchCache = await api('GET', '/store/merch');
     } catch (e) {
-      storeMerchCache = [];
+      merchLoadFailed = true;
+      storeMerchCache = STORE_DEMO_FALLBACK_ENABLED ? STORE_DEMO_MERCH.slice() : [];
       var grid = el('store-merch-grid');
-      if (grid) grid.innerHTML = '<p class="form-error">Could not load merch. Check connection.</p>';
+      if (grid) {
+        grid.innerHTML = STORE_DEMO_FALLBACK_ENABLED
+          ? '<p class="form-error">Could not load merch from server. Showing demo catalog.</p>'
+          : '<p class="form-error">Could not load merch from server.</p>';
+      }
     }
     renderStoreMerchGrid();
     try {
       storeListingsCache = await api('GET', '/store/listings');
     } catch (e) {
-      storeListingsCache = [];
+      marketLoadFailed = true;
+      storeListingsCache = STORE_DEMO_FALLBACK_ENABLED ? STORE_DEMO_LISTINGS.slice() : [];
       var mg = el('store-market-grid');
-      if (mg) mg.innerHTML = '<p class="form-error">Could not load marketplace.</p>';
+      if (mg) {
+        mg.innerHTML = STORE_DEMO_FALLBACK_ENABLED
+          ? '<p class="form-error">Could not load marketplace from server. Showing demo listings.</p>'
+          : '<p class="form-error">Could not load marketplace from server.</p>';
+      }
     }
     renderStoreMarketGrid();
     renderStoreCartModal();
@@ -1177,15 +1521,25 @@
     } catch (_) {
       storeStripeEnabled = false;
     }
+    if (merchLoadFailed || marketLoadFailed || !STORE_DEMO_FALLBACK_ENABLED) {
+      storeStripeEnabled = false;
+    }
     try {
       var st = await api('GET', '/store/seller-status');
       var gate = el('store-sell-gate');
       var wrap = el('store-sell-form-wrap');
+      var gateText = gate ? gate.querySelector('.store-gate-text') : null;
       if (st && st.can_sell) {
         if (gate) gate.hidden = true;
         if (wrap) wrap.hidden = false;
+        if (gateText && typeof st.free_remaining === 'number' && !st.premium) {
+          gateText.textContent = 'You can list up to ' + st.free_limit + ' items for free. Remaining free slots: ' + st.free_remaining + '.';
+        }
         loadMyListings();
       } else {
+        if (gateText && st && typeof st.free_limit === 'number') {
+          gateText.textContent = 'You already use all ' + st.free_limit + ' free listing slots. Get Premium to list more items.';
+        }
         if (gate) gate.hidden = false;
         if (wrap) wrap.hidden = true;
       }
@@ -1660,6 +2014,8 @@
       var items = await api('GET', '/activity');
       if (countEl) countEl.textContent = String(items.length);
       if (badgeEl) badgeEl.textContent = String(items.length);
+      var notifyDot = el('app-notify-dot');
+      if (notifyDot) notifyDot.hidden = items.length === 0;
       if (clearBtn) clearBtn.hidden = items.length === 0;
       if (!listEl) return;
       if (!items.length) {
@@ -1682,6 +2038,8 @@
       if (listEl) listEl.innerHTML = '<p class="form-error">Could not load notifications.</p>';
       if (countEl) countEl.textContent = '0';
       if (badgeEl) badgeEl.textContent = '0';
+      var notifyDotErr = el('app-notify-dot');
+      if (notifyDotErr) notifyDotErr.hidden = true;
       if (clearBtn) clearBtn.hidden = true;
     }
   }
@@ -1767,6 +2125,204 @@
 
   // ----- Chat -----
   var currentChatPartner = null;
+  var chatAttachMenuOpen = false;
+  var chatVoiceState = {
+    recorder: null,
+    chunks: [],
+    stream: null,
+    tick: null,
+    started: 0,
+    maxMs: 90000,
+    cancelled: false,
+    mime: '',
+  };
+
+  function closeChatAttachMenu() {
+    var m = el('chat-attach-menu');
+    if (m) m.hidden = true;
+    chatAttachMenuOpen = false;
+    var ab = el('chat-attach');
+    if (ab) ab.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleChatAttachMenu(e) {
+    if (e) e.stopPropagation();
+    var vbar = el('chat-voice-bar');
+    if (vbar && !vbar.hidden) return;
+    var m = el('chat-attach-menu');
+    if (!m) return;
+    var open = m.hidden;
+    m.hidden = !open;
+    chatAttachMenuOpen = open;
+    var ab = el('chat-attach');
+    if (ab) ab.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function stopVoiceTracks() {
+    if (chatVoiceState.stream) {
+      chatVoiceState.stream.getTracks().forEach(function (t) { t.stop(); });
+      chatVoiceState.stream = null;
+    }
+  }
+
+  function showChatInputWrap(show) {
+    var wrap = el('chat-input-wrap');
+    if (wrap) wrap.style.display = show ? '' : 'none';
+  }
+
+  function hideChatVoiceBarUi() {
+    var bar = el('chat-voice-bar');
+    if (bar) bar.hidden = true;
+    showChatInputWrap(true);
+    if (chatVoiceState.tick) {
+      clearInterval(chatVoiceState.tick);
+      chatVoiceState.tick = null;
+    }
+    var st = el('chat-voice-status');
+    if (st) st.textContent = 'Recording…';
+  }
+
+  function padVoiceSec(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function formatVoiceTime(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ':' + padVoiceSec(s);
+  }
+
+  function pickVoiceMime() {
+    var types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    for (var i = 0; i < types.length; i++) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(types[i])) return types[i];
+    }
+    return '';
+  }
+
+  function cancelVoiceRecording() {
+    if (chatVoiceState.recorder && chatVoiceState.recorder.state !== 'inactive') {
+      chatVoiceState.cancelled = true;
+      try {
+        chatVoiceState.recorder.stop();
+      } catch (err) {
+        chatVoiceState.recorder = null;
+        chatVoiceState.chunks = [];
+        stopVoiceTracks();
+        hideChatVoiceBarUi();
+      }
+    } else {
+      hideChatVoiceBarUi();
+      stopVoiceTracks();
+    }
+  }
+
+  function submitVoiceRecording() {
+    var rec = chatVoiceState.recorder;
+    if (rec && rec.state === 'recording') {
+      chatVoiceState.cancelled = false;
+      try {
+        rec.stop();
+      } catch (err) {
+        chatVoiceState.recorder = null;
+        chatVoiceState.chunks = [];
+        stopVoiceTracks();
+        hideChatVoiceBarUi();
+      }
+    }
+  }
+
+  function startVoiceRecording() {
+    closeChatAttachMenu();
+    if (!currentChatPartner) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Voice messages are not supported in this browser.');
+      return;
+    }
+    if (!window.MediaRecorder) {
+      alert('Voice recording is not supported in this browser.');
+      return;
+    }
+    var mime = pickVoiceMime();
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      chatVoiceState.stream = stream;
+      chatVoiceState.chunks = [];
+      chatVoiceState.cancelled = false;
+      chatVoiceState.mime = mime;
+      try {
+        if (mime) {
+          chatVoiceState.recorder = new MediaRecorder(stream, { mimeType: mime });
+        } else {
+          chatVoiceState.recorder = new MediaRecorder(stream);
+          chatVoiceState.mime = chatVoiceState.recorder.mimeType || 'audio/webm';
+        }
+      } catch (err) {
+        chatVoiceState.recorder = new MediaRecorder(stream);
+        chatVoiceState.mime = chatVoiceState.recorder.mimeType || 'audio/webm';
+      }
+      chatVoiceState.recorder.ondataavailable = function (ev) {
+        if (ev.data && ev.data.size > 0) chatVoiceState.chunks.push(ev.data);
+      };
+      chatVoiceState.recorder.onstop = function () {
+        stopVoiceTracks();
+        var cancelled = chatVoiceState.cancelled;
+        var chunks = chatVoiceState.chunks.slice();
+        var mimeType = chatVoiceState.mime || pickVoiceMime() || 'audio/webm';
+        chatVoiceState.recorder = null;
+        chatVoiceState.chunks = [];
+        hideChatVoiceBarUi();
+        if (cancelled) return;
+        var blobType = mimeType.split(';')[0].trim() || 'audio/webm';
+        var blob = new Blob(chunks, { type: blobType });
+        if (!blob.size) {
+          alert('Recording was empty. Try again.');
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          var dataUrl = String(reader.result || '');
+          if (dataUrl.length > 950000) {
+            alert('Recording is too large. Try a shorter voice message.');
+            return;
+          }
+          api('POST', '/messages', { receiver_id: currentChatPartner.user_id, body: '', voice_url: dataUrl })
+            .then(function () { loadChatMessages(); })
+            .catch(function (apiErr) { alert(apiErr.message || 'Could not send voice message'); });
+        };
+        reader.onerror = function () { alert('Could not process recording'); };
+        reader.readAsDataURL(blob);
+      };
+      chatVoiceState.recorder.start(250);
+      chatVoiceState.started = Date.now();
+      var bar = el('chat-voice-bar');
+      if (bar) bar.hidden = false;
+      showChatInputWrap(false);
+      var timerEl = el('chat-voice-timer');
+      var statusEl = el('chat-voice-status');
+      if (statusEl) statusEl.textContent = 'Recording…';
+      chatVoiceState.tick = setInterval(function () {
+        var ms = Date.now() - chatVoiceState.started;
+        var sec = Math.floor(ms / 1000);
+        if (timerEl) timerEl.textContent = formatVoiceTime(sec);
+        if (ms >= chatVoiceState.maxMs) {
+          if (chatVoiceState.tick) {
+            clearInterval(chatVoiceState.tick);
+            chatVoiceState.tick = null;
+          }
+          if (statusEl) statusEl.textContent = 'Max length — sending…';
+          submitVoiceRecording();
+        }
+      }, 400);
+    }).catch(function () {
+      alert('Microphone access was denied or unavailable.');
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    if (!chatAttachMenuOpen) return;
+    var slot = el('chat-attach-slot');
+    if (slot && !slot.contains(ev.target)) closeChatAttachMenu();
+  });
 
   function startChatPolling() {
     if (chatPollingInterval) clearInterval(chatPollingInterval);
@@ -1778,6 +2334,8 @@
 
   function openChat(partner) {
     if (!partner || partner.user_id == null) return;
+    closeChatAttachMenu();
+    cancelVoiceRecording();
     currentChatPartner = {
       user_id: Number(partner.user_id),
       display_name: partner.display_name || partner.name || 'Chat',
@@ -1807,7 +2365,12 @@
       var myId = me && me.user && me.user.id;
       container.innerHTML = (messages || []).map(function (m) {
         var sent = m.sender_id === myId;
-        return '<div class="chat-bubble ' + (sent ? 'sent' : 'received') + '"><span>' + escapeHtml(m.body) + '</span> 🎾</div>';
+        var bodyHtml = m.body ? '<span>' + escapeHtml(m.body) + '</span>' : '';
+        var imageHtml = m.image_url ? '<img class="chat-image" src="' + String(m.image_url).replace(/"/g, '&quot;') + '" alt="Shared photo" />' : '';
+        var voiceHtml = m.voice_url
+          ? '<audio class="chat-voice" controls preload="metadata" src="' + String(m.voice_url).replace(/"/g, '&quot;') + '"></audio>'
+          : '';
+        return '<div class="chat-bubble ' + (sent ? 'sent' : 'received') + '">' + bodyHtml + imageHtml + voiceHtml + '</div>';
       }).join('');
       container.scrollTop = container.scrollHeight;
     } catch (err) {
@@ -1824,6 +2387,88 @@
     });
   }
   if (el('chat-send')) el('chat-send').addEventListener('click', sendChatMessage);
+  function compressImageFileToDataUrl(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var maxSide = 900;
+        var w = img.width;
+        var h = img.height;
+        var scale = Math.min(1, maxSide / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        var ctx = canvas.getContext('2d');
+        if (!ctx) return cb(new Error('Could not process image'));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        var qualities = [0.82, 0.72, 0.62, 0.52, 0.42, 0.34];
+        var dataUrl = '';
+        for (var i = 0; i < qualities.length; i++) {
+          dataUrl = canvas.toDataURL('image/jpeg', qualities[i]);
+          if (dataUrl.length <= 250000) break;
+        }
+        if (!dataUrl || dataUrl.length > 250000) return cb(new Error('Image is too large'));
+        cb(null, dataUrl);
+      };
+      img.onerror = function () { cb(new Error('Could not read image')); };
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = function () { cb(new Error('Could not read file')); };
+    reader.readAsDataURL(file);
+  }
+  if (el('chat-attach')) {
+    el('chat-attach').addEventListener('click', function (e) {
+      toggleChatAttachMenu(e);
+    });
+  }
+  if (el('chat-attach-photo') && el('chat-image-file')) {
+    el('chat-attach-photo').addEventListener('click', function (e) {
+      e.stopPropagation();
+      closeChatAttachMenu();
+      el('chat-image-file').click();
+    });
+  }
+  if (el('chat-attach-voice')) {
+    el('chat-attach-voice').addEventListener('click', function (e) {
+      e.stopPropagation();
+      startVoiceRecording();
+    });
+  }
+  if (el('chat-image-file')) {
+    el('chat-image-file').addEventListener('change', function (e) {
+      var f = e.target && e.target.files && e.target.files[0];
+      if (!f || !currentChatPartner) return;
+      compressImageFileToDataUrl(f, function (err, dataUrl) {
+        if (err) {
+          alert(err.message || 'Could not attach image');
+          e.target.value = '';
+          return;
+        }
+        api('POST', '/messages', { receiver_id: currentChatPartner.user_id, body: '', image_url: dataUrl })
+          .then(function () {
+            e.target.value = '';
+            loadChatMessages();
+          })
+          .catch(function (apiErr) {
+            alert(apiErr.message || 'Could not send photo');
+            e.target.value = '';
+          });
+      });
+    });
+  }
+  if (el('chat-voice-send')) {
+    el('chat-voice-send').addEventListener('click', function (e) {
+      e.stopPropagation();
+      submitVoiceRecording();
+    });
+  }
+  if (el('chat-voice-cancel')) {
+    el('chat-voice-cancel').addEventListener('click', function (e) {
+      e.stopPropagation();
+      cancelVoiceRecording();
+    });
+  }
   if (el('chat-input')) {
     el('chat-input').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); sendChatMessage(); }
@@ -1834,6 +2479,12 @@
     var input = el('chat-input');
     var body = input && input.value && input.value.trim();
     if (!body || !currentChatPartner) return;
+    var digits = String(body).replace(/\D/g, '');
+    var phoneLike = /(?:\+?\d[\d\-\s()]{7,}\d)/.test(body) || digits.length >= 10;
+    if (phoneLike) {
+      alert('Sharing phone numbers in messages is not allowed.');
+      return;
+    }
     api('POST', '/messages', { receiver_id: currentChatPartner.user_id, body: body })
       .then(function () {
         input.value = '';
@@ -1843,6 +2494,77 @@
   }
 
   // ----- Profile / Settings -----
+  var profileMapDebounceTimer = null;
+
+  function avatarBgStyle(photoUrl) {
+    var fallback = 'linear-gradient(145deg, rgba(180,242,48,0.35), rgba(56,189,248,0.35))';
+    if (!photoUrl || !String(photoUrl).trim()) return fallback;
+    return 'url(\'' + String(photoUrl).replace(/'/g, '%27') + '\') center/cover';
+  }
+
+  function syncUserPhotoAvatars(photoUrl) {
+    var bg = avatarBgStyle(photoUrl);
+    ['topbar-user-avatar', 'profile-header-avatar', 'sidebar-user-avatar'].forEach(function (id) {
+      var node = el(id);
+      if (node) node.style.background = bg;
+    });
+  }
+
+  function updateProfileLocationMap(loc) {
+    var iframe = el('profile-location-map');
+    var wrap = el('profile-map-frame-wrap');
+    var empty = el('profile-map-empty');
+    if (!iframe || !wrap || !empty) return;
+    if (!loc) {
+      iframe.setAttribute('src', 'about:blank');
+      wrap.hidden = true;
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    wrap.hidden = false;
+    var src = 'https://maps.google.com/maps?q=' + encodeURIComponent(loc) + '&hl=en&z=11&output=embed';
+    if (iframe.getAttribute('src') !== src) iframe.setAttribute('src', src);
+  }
+
+  function scheduleProfileMapUpdateFromField() {
+    if (profileMapDebounceTimer) clearTimeout(profileMapDebounceTimer);
+    profileMapDebounceTimer = setTimeout(function () {
+      var inp = el('profile-field-location');
+      updateProfileLocationMap((inp && inp.value) ? inp.value.trim() : '');
+    }, 450);
+  }
+
+  function syncUserShellFromMeData(data) {
+    if (!data) return;
+    var u = data.user || {};
+    var p = data.profile || {};
+    var display = (p.display_name || u.name || '').trim() || 'You';
+    var nameEl = el('topbar-user-name');
+    if (nameEl) nameEl.textContent = display;
+    var welcome = el('profile-edit-welcome');
+    if (welcome) welcome.textContent = 'Signed in as ' + display;
+    syncUserPhotoAvatars(p.photo_url);
+    updateProfileLocationMap((p.location || '').trim());
+  }
+
+  function setProfilePanel(panelId) {
+    if (!panelId) return;
+    document.querySelectorAll('#screen-profile .profile-nav-item[data-profile-panel]').forEach(function (btn) {
+      var on = btn.getAttribute('data-profile-panel') === panelId;
+      btn.classList.toggle('active', on);
+      if (on) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('#screen-profile .profile-settings-panel').forEach(function (p) {
+      p.classList.toggle('active', p.id === 'profile-panel-' + panelId);
+    });
+    if (panelId === 'location') {
+      var inp = el('profile-field-location');
+      updateProfileLocationMap((inp && inp.value) ? inp.value.trim() : '');
+    }
+  }
+
   async function loadProfileForm() {
     var form = el('form-profile');
     if (!form) return;
@@ -1864,6 +2586,7 @@
           ? 'url(' + profile.photo_url + ') center/cover'
           : 'linear-gradient(145deg, rgba(180,242,48,0.24), rgba(56,189,248,0.22))';
       }
+      syncUserShellFromMeData(data);
     } catch (_) {}
     if (el('profile-save-error')) el('profile-save-error').hidden = true;
     if (el('profile-save-ok')) el('profile-save-ok').hidden = true;
@@ -1955,6 +2678,7 @@
       var preview = el('profile-photo-preview');
       if (hidden) hidden.value = dataUrl;
       if (preview) preview.style.background = 'url(' + dataUrl + ') center/cover';
+      syncUserPhotoAvatars(dataUrl);
       closeCropModal();
     }
 
@@ -2035,6 +2759,7 @@
       if (hidden) hidden.value = '';
       if (fileInput) fileInput.value = '';
       if (preview) preview.style.background = 'linear-gradient(145deg, rgba(180,242,48,0.24), rgba(56,189,248,0.22))';
+      syncUserPhotoAvatars('');
     });
   }
 
@@ -2057,6 +2782,7 @@
           photo_url: form.photo_url ? form.photo_url.value : undefined,
           looking_for: (form.looking_for && form.looking_for.value) || undefined,
         });
+        await loadProfileForm();
         if (okEl) { okEl.hidden = false; okEl.textContent = 'Profile saved.'; }
       } catch (err) {
         if (errEl) { errEl.textContent = err.message || 'Save failed.'; errEl.hidden = false; }
@@ -2092,6 +2818,39 @@
       } catch (err) {
         if (errEl) { errEl.textContent = err.message || 'Change failed.'; errEl.hidden = false; }
       }
+    });
+  }
+
+  var profileNav = document.querySelector('#screen-profile .profile-settings-nav');
+  if (profileNav) {
+    profileNav.addEventListener('click', function (e) {
+      var t = e.target.closest('.profile-nav-item[data-profile-panel]');
+      if (!t) return;
+      var panel = t.getAttribute('data-profile-panel');
+      if (panel) setProfilePanel(panel);
+    });
+  }
+  if (el('btn-profile-open-checkout')) {
+    el('btn-profile-open-checkout').addEventListener('click', function () {
+      showScreen('checkout');
+      if (typeof loadCheckoutPlans === 'function') loadCheckoutPlans({});
+    });
+  }
+  if (el('btn-profile-open-maps')) {
+    el('btn-profile-open-maps').addEventListener('click', function () {
+      var inp = el('profile-field-location');
+      var q = (inp && inp.value || '').trim();
+      if (!q) {
+        alert('Add a location in Edit profile first.');
+        return;
+      }
+      window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
+    });
+  }
+  if (el('profile-field-location')) {
+    el('profile-field-location').addEventListener('input', scheduleProfileMapUpdateFromField);
+    el('profile-field-location').addEventListener('change', function () {
+      updateProfileLocationMap((el('profile-field-location').value || '').trim());
     });
   }
 

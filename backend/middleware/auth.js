@@ -11,7 +11,7 @@ export function requireAuth(req, res, next) {
   }
   try {
     const payload = jwt.verify(token, JWT_SECRET);
-    const user = db.prepare('SELECT id, email, name, email_verified FROM users WHERE id = ?').get(payload.userId);
+    const user = db.prepare('SELECT id, email, name, is_admin, email_verified FROM users WHERE id = ?').get(payload.userId);
     if (!user) return res.status(401).json({ error: 'User not found' });
     if (Number(user.email_verified) !== 1) {
       return res.status(403).json({ error: 'Please verify your email before continuing.' });
@@ -32,7 +32,7 @@ export function optionalAuth(req, res, next) {
   }
   try {
     const payload = jwt.verify(token, JWT_SECRET);
-    const user = db.prepare('SELECT id, email, name, email_verified FROM users WHERE id = ?').get(payload.userId);
+    const user = db.prepare('SELECT id, email, name, is_admin, email_verified FROM users WHERE id = ?').get(payload.userId);
     if (user && Number(user.email_verified) === 1) req.user = user;
     else req.user = null;
   } catch {

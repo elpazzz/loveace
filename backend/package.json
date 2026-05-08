@@ -6,9 +6,10 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js",
+    "dev": "node server.js",
+    "dev:watch": "node --watch server.js",
     "seed": "node scripts/seed.js",
-    "dev-bots": "node scripts/bots-sim.js"
+    "smoke": "node scripts/smoke-check.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

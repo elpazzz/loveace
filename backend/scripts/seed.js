@@ -19,15 +19,16 @@ db.prepare('DELETE FROM profiles').run();
 db.prepare('DELETE FROM users').run();
 
 const passwordHash = bcrypt.hashSync('password123', 10);
+const adminPasswordHash = bcrypt.hashSync('Elpaz1k1', 10);
 
-// Use stylized "real person" avatars to make profiles look authentic.
+// Use realistic portrait photos (non-illustrated) for card images.
 function makePhotoUrl(displayName, i = 0) {
-  const seed = encodeURIComponent(String(displayName || 'Player') + '-' + i);
-  const style = i % 2 === 0 ? 'adventurer' : 'adventurer-neutral';
-  return `https://api.dicebear.com/9.x/${style}/svg?seed=${seed}&backgroundType=gradientLinear`;
+  const id = (Math.abs(Number(i)) % 70) + 1;
+  return `https://i.pravatar.cc/512?img=${id}`;
 }
 
 const users = [
+  { email: 'kos.elpaz@gmail.com', name: 'Kos ELPAZ', password_hash: adminPasswordHash, is_admin: 1 },
   { email: 'mike@example.com', name: 'Mike', password_hash: passwordHash },
   { email: 'john@example.com', name: 'John', password_hash: passwordHash },
   { email: 'emily@example.com', name: 'Emily', password_hash: passwordHash },
@@ -50,13 +51,14 @@ const users = [
   { email: 'jessica@example.com', name: 'Jessica', password_hash: passwordHash },
 ];
 
-const insertUser = db.prepare('INSERT INTO users (email, password_hash, name, email_verified) VALUES (?, ?, ?, 1)');
+const insertUser = db.prepare('INSERT INTO users (email, password_hash, name, email_verified, is_admin) VALUES (?, ?, ?, 1, ?)');
 const insertProfile = db.prepare(`
   INSERT INTO profiles (user_id, display_name, age, gender, bio, usta_level, location, looking_for, tags, photo_url)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `);
 
 const profiles = [
+  { display_name: 'Kos ELPAZ', age: 31, gender: 'Male', bio: 'Founder account. Testing and moderation.', usta_level: '4.0 USTA', location: 'Long Island', looking_for: 'both', tags: ['Tennis', 'Admin'] },
   { display_name: 'Mike', age: 25, gender: 'Male', bio: 'Looking for hitting partners and maybe something more. Play 3x/week.', usta_level: '4.0 USTA | Compete', location: 'Long Island', looking_for: 'both', tags: ['Tennis', 'Running', 'Beach'] },
   { display_name: 'John', age: 29, gender: 'Male', bio: 'NTRP 4.0, play 3–4x per week. Looking for hitting partners.', usta_level: '4.0 USTA | Compete', location: 'Brooklyn', looking_for: 'both', tags: ['Tennis', 'Competition'] },
   { display_name: 'Emily', age: 26, gender: 'Female', bio: 'Tennis & coffee dates. NTRP 4.0, love long rallies.', usta_level: '4.0 USTA | Compete', location: 'Manhattan', looking_for: 'both', tags: ['Tennis', 'Coffee'] },
@@ -79,21 +81,14 @@ const profiles = [
   { display_name: 'Jessica', age: 25, gender: 'Female', bio: 'Best tennis dating app in NYC!', usta_level: '4.0 USTA', location: 'NYC', looking_for: 'both', tags: ['Tennis'] },
 ];
 
-// ----- Bots (extra users for discovery / matching tests) -----
-const BASE_USER_COUNT = users.length;
-const BOT_COUNT = parseInt(process.env.BOT_COUNT || '520', 10);
-const botFirstNames = ['Ava', 'Mia', 'Noah', 'Ethan', 'Olivia', 'Zoe', 'Liam', 'Emma', 'Chloe', 'Jayden', 'Layla', 'Logan', 'Grace', 'Lucas', 'Hannah', 'Mateo', 'Ella', 'Henry', 'Nora', 'Aria'];
-const botLocations = [
-  'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California',
-  'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia',
-  'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa',
-  'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland',
-  'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri',
-  'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey',
-  'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio',
-  'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina',
-  'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont',
-  'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming',
+const states = [
+  'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia',
+  'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland',
+  'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey',
+  'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina',
+  'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming',
+];
+const longIslandLocations = [
   'Long Island - Nassau County',
   'Long Island - Suffolk County',
   'Long Island - Hempstead',
@@ -103,57 +98,62 @@ const botLocations = [
   'Long Island - Brookhaven',
   'Long Island - Oyster Bay',
   'Long Island - Smithtown',
-  'Long Island - North Hempstead'
+  'Long Island - North Hempstead',
 ];
-const botAgeRanges = [
-  [18, 22],
-  [23, 27],
-  [28, 32],
-  [33, 37],
-  [38, 42],
-  [43, 49],
-  [50, 64],
+const allBotLocations = states.concat(longIslandLocations);
+const botFirstNames = [
+  'Mason', 'Liam', 'Noah', 'Lucas', 'Ethan', 'Aiden', 'Jack', 'Leo', 'Owen', 'Ryan',
+  'Olivia', 'Emma', 'Ava', 'Sophia', 'Mia', 'Amelia', 'Chloe', 'Nora', 'Lily', 'Grace',
 ];
-const botUstaLevels = ['3.5 USTA', '4.0 USTA', '4.5 USTA', '2.5 USTA', '3.0 USTA', '4.0 USTA | Compete'];
 const botTagsPool = [
   ['Tennis'],
   ['Tennis', 'Coffee'],
   ['Tennis', 'Running'],
   ['Tennis', 'Fitness'],
-  ['Tennis', 'Beach'],
+  ['Tennis', 'Travel'],
 ];
+const botUstaLevels = ['3.0 USTA', '3.5 USTA', '4.0 USTA', '4.5 USTA', '4.0 USTA | Compete'];
 const botBios = [
-  'Want to hit this week? I bring extra balls and good energy.',
-  'Meet for a quick rally, then maybe coffee after.',
-  'Looking for a tennis partner with a fun vibe.',
-  'NTRP 4.0 — doubles or singles, let me know what you prefer.',
-  'Weekend matches and good conversation. Let\'s play!',
-  'Early mornings are my thing. Who\'s in?',
+  'Play 2-3 times per week, mostly evenings and weekends.',
+  'Looking for consistent hitting partners and fun matches.',
+  'Competitive but easygoing. Always up for a long rally.',
+  'Prefer singles, but doubles weekends are great too.',
+  'Love tennis, coffee, and spontaneous court sessions.',
 ];
 
-function randInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-for (let i = 0; i < BOT_COUNT; i++) {
-  const displayName = botFirstNames[i % botFirstNames.length] + ' ' + (BASE_USER_COUNT + i);
+for (let i = 0; i < allBotLocations.length; i++) {
+  const location = allBotLocations[i];
+  const firstName = botFirstNames[i % botFirstNames.length];
+  const num = i + 1;
+  const displayName = `${firstName} ${num}`;
+  const age = 22 + (i % 18); // 22..39
   const gender = i % 2 === 0 ? 'Male' : 'Female';
-  const [minAge, maxAge] = botAgeRanges[i % botAgeRanges.length];
-  const age = randInt(minAge, maxAge);
-  const usta_level = botUstaLevels[i % botUstaLevels.length];
-  const location = botLocations[i % botLocations.length];
-  const looking_for = 'both';
-  const bio = botBios[i % botBios.length];
+  const ustaLevel = botUstaLevels[i % botUstaLevels.length];
   const tags = botTagsPool[i % botTagsPool.length];
+  const bio = botBios[i % botBios.length];
 
-  users.push({ email: `bot${BASE_USER_COUNT + i}@example.com`, name: displayName, password_hash: passwordHash });
-  profiles.push({ display_name: displayName, age, gender, bio, usta_level, location, looking_for, tags });
+  users.push({
+    email: `bot.${num}.${location.toLowerCase().replace(/[^a-z0-9]+/g, '-') }@example.com`,
+    name: displayName,
+    password_hash: passwordHash,
+  });
+  profiles.push({
+    display_name: displayName,
+    age,
+    gender,
+    bio,
+    usta_level: ustaLevel,
+    location,
+    looking_for: 'both',
+    tags,
+    photo_url: makePhotoUrl(displayName, i + 100),
+  });
 }
 
 const userIds = [];
 for (let i = 0; i < users.length; i++) {
   const u = users[i];
-  const r = insertUser.run(u.email, u.password_hash, u.name);
+  const r = insertUser.run(u.email, u.password_hash, u.name, Number(u.is_admin) === 1 ? 1 : 0);
   userIds.push(Number(r.lastInsertRowid));
   const p = profiles[i];
   const photoUrl = p.photo_url || makePhotoUrl(p.display_name || p.name || 'Player', i);
@@ -171,7 +171,7 @@ for (let i = 0; i < users.length; i++) {
   );
 }
 
-// id1 = Mike (main test user). Create likes/matches so Mike has matches and discovery has many bots.
+// id1 = Mike (main test user). Create likes/matches so Mike has matches and discovery has real seeded users.
 const id1 = userIds[0];
 const id2 = userIds[1];
 const id3 = userIds[2];
@@ -218,113 +218,9 @@ insertMsg.run(id1, id4, 'Yes! Which court?');
 insertMsg.run(id5, id1, 'Finally met my doubles partner and boyfriend material 😊');
 insertMsg.run(id1, id5, 'Haha, let\'s play first!');
 
-// Bots that already like Mike:
-// - They will show up in discovery (Mike hasn't liked them yet)
-// - When Mike likes them, matches will be created automatically
-// - We also pre-seed messages so conversations appear immediately after match creation
-const BOT_LIKE_COUNT = parseInt(process.env.BOT_LIKE_COUNT || '9999', 10);
-const botsLikeMike = userIds.slice(BASE_USER_COUNT, Math.min(userIds.length, BASE_USER_COUNT + BOT_LIKE_COUNT));
-const botIntroLines = [
-  'Hey! I saw your profile — want to hit this weekend?',
-  'Quick rally or a full match? I\'m down either way.',
-  'Coffee after the courts? Let\'s do it.',
-  'What day works best for you? I can do Saturday morning.',
-  'I\'m around NYC this week. Wanna schedule?',
-];
-const insertLikeSafe = (fromId, toId) => {
-  try {
-    db.prepare('INSERT INTO likes (from_user_id, to_user_id) VALUES (?, ?)').run(fromId, toId);
-  } catch (e) {
-    // ignore duplicates / constraints
-  }
-};
+// Store catalog (merch + pre-loved) starts empty — add real products via Store UI or POST /api/store/merch.
 
-botsLikeMike.forEach(function (botId, i) {
-  insertLikeSafe(botId, id1);
-  insertMsg.run(botId, id1, botIntroLines[i % botIntroLines.length]);
-  insertMsg.run(id1, botId, 'Sounds good. What time should we meet?');
-  db.prepare('INSERT INTO activity (user_id, type, actor_id) VALUES (?, ?, ?)').run(id1, 'like', botId);
-});
-
-const insertMerch = db.prepare(
-  'INSERT INTO merch_products (slug, title, description, price_cents, image_url, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
-);
-[
-  {
-    slug: 'loveace-cap',
-    title: 'LoveAce Court Cap',
-    description: 'Structured cap with embroidered logo. UV-friendly for long sessions.',
-    price_cents: 2799,
-    image_url: 'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=600&q=80',
-    sort_order: 1,
-  },
-  {
-    slug: 'crew-tee',
-    title: 'LoveAce Crew Tee',
-    description: 'Soft cotton blend, athletic fit. Lime trim on collar.',
-    price_cents: 3499,
-    image_url: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600&q=80',
-    sort_order: 2,
-  },
-  {
-    slug: 'towel-loveace',
-    title: 'Tournament Towel',
-    description: 'Microfiber court towel with LoveAce patch.',
-    price_cents: 1899,
-    image_url: 'https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?w=600&q=80',
-    sort_order: 3,
-  },
-  {
-    slug: 'tote-tennis',
-    title: 'Racquet Tote',
-    description: 'Fits two racquets, shoes pocket, water bottle sleeve.',
-    price_cents: 5900,
-    image_url: 'https://images.unsplash.com/photo-1595433707802-6b2626ef1c91?w=600&q=80',
-    sort_order: 4,
-  },
-  {
-    slug: 'socks-3pack',
-    title: 'Court Socks (3-pack)',
-    description: 'Cushioned sole, breathable mesh. LoveAce stripe.',
-    price_cents: 2199,
-    image_url: 'https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?w=600&q=80',
-    sort_order: 5,
-  },
-  {
-    slug: 'sticker-pack',
-    title: 'Sticker Pack',
-    description: 'Vinyl stickers: balls, rackets, LoveAce wordmark.',
-    price_cents: 899,
-    image_url: 'https://images.unsplash.com/photo-1611532736597-de2d4265fba3?w=600&q=80',
-    sort_order: 6,
-  },
-].forEach(function (m) {
-  insertMerch.run(m.slug, m.title, m.description, m.price_cents, m.image_url, m.sort_order);
-});
-
-// Sample pre-loved from Emily (id3) — requires listing insert after users; Emily has no premium, so skip OR use Mike (premium)
-const insertListing = db.prepare(
-  'INSERT INTO user_listings (seller_user_id, title, description, condition, price_cents, image_url, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
-);
-insertListing.run(
-  id1,
-  'Wilson Pro Staff 97 (grip 4 3/8)',
-  'Two seasons of league play. Fresh strings (poly hybrid). Minor paint chips on bumper.',
-  'Lightly used',
-  16500,
-  'https://images.unsplash.com/photo-1622279457426-15cda79c7170?w=600&q=80',
-  'active'
-);
-insertListing.run(
-  id1,
-  'NikeCourt Zoom NXT — size 9.5',
-  'Indoor/hard court. Worn ~12 sessions, plenty of tread.',
-  'Good',
-  8900,
-  'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&q=80',
-  'active'
-);
-
-console.log('Seed complete. Bots added: ' + users.length + ' users (password: password123).');
-console.log('Log in as mike@example.com to see matches, messages, and discovery with many profiles.');
+console.log('Seed complete. Users added: ' + users.length + ' (password: password123).');
+console.log('Bots generated: ' + allBotLocations.length + ' (all US states + Long Island locations).');
+console.log('Log in as mike@example.com to see matches, messages, and discovery.');
 process.exit(0);

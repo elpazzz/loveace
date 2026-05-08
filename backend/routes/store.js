@@ -2,11 +2,12 @@ import { Router } from 'express';
 import Stripe from 'stripe';
 import { db } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requirePremiumSubscription, hasPremiumSubscription } from '../middleware/requirePremium.js';
+import { getSellerStatus } from '../middleware/requirePremium.js';
 
 const router = Router();
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
+const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
 const frontendUrl = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
 
 function clampStr(s, max) {
@@ -137,9 +138,7 @@ router.get('/listings', (req, res) => {
 
 /** Logged-in seller stats for UI. */
 router.get('/seller-status', requireAuth, (req, res) => {
-  res.json({
-    can_sell: hasPremiumSubscription(req.user.id),
-  });
+  res.json(getSellerStatus(req.user.id));
 });
 
 router.get('/checkout-config', requireAuth, (req, res) => {
@@ -147,6 +146,7 @@ router.get('/checkout-config', requireAuth, (req, res) => {
   res.json({
     stripe_enabled: stripeEnabled,
     stripe_secret_configured: !!stripe,
+    stripe_webhook_configured: !!stripeWebhookSecret,
     frontend_url_configured: !!frontendUrl,
   });
 });
@@ -165,7 +165,16 @@ router.get('/my-listings', requireAuth, (req, res) => {
   res.json(rows);
 });
 
-router.post('/listings', requireAuth, requirePremiumSubscription, (req, res) => {
+router.post('/listings', requireAuth, (req, res) => {
+  const sellerStatus = getSellerStatus(req.user.id);
+  if (!sellerStatus.can_sell) {
+    return res.status(403).json({
+      error: `You can list up to ${sellerStatus.free_limit} items for free. Upgrade to Premium to list more.`,
+      code: 'PREMIUM_REQUIRED_AFTER_FREE_LIMIT',
+      seller_status: sellerStatus,
+    });
+  }
+
   const title = clampStr(req.body.title, 140);
   const description = clampStr(req.body.description, 2400);
   const condition = clampStr(req.body.condition, 60);
